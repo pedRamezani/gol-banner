@@ -95,9 +95,9 @@ test('keeps the board still during a stroke and fills every square on the way', 
   const last = Math.round(box.width / cell) - 1;
   const y = box.y + cell * 9.5;
 
-  await page.mouse.move(box.x + cell / 2, y);
-  await page.mouse.down();
   await page.mouse.move(box.x + box.width - cell / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + cell / 2, y);
   expect((await boardBox(page)).width).toBe(box.width);
   await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.up();
