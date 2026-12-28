@@ -878,3 +878,28 @@ test('runs inside a page that shows through, and can start without motion', asyn
   await play.click();
   await expect(frame.getByRole('button', { name: 'Pause', exact: true })).toBeAttached();
 });
+
+test('follows the system into the dark and leaves the banner’s colours alone', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const look = (): Promise<{ stone: number; page: string; banner: string }> =>
+    page.evaluate(() => {
+      // The first letter has a stone in the corner.
+      const board = document.getElementById('board') as HTMLCanvasElement;
+      const at = 5 * devicePixelRatio;
+      return {
+        stone: board.getContext('2d')?.getImageData(at, at, 1, 1).data[1] ?? -1,
+        page: getComputedStyle(document.body).backgroundColor,
+        banner: document.getElementById('stage')?.style.getPropertyValue('--banner-paper') ?? '',
+      };
+    });
+  const [light, link] = [await look(), page.url()];
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await look()).stone).toBeGreaterThan(200);
+  const dark = await look();
+  expect(light.stone).toBeLessThan(60);
+  expect(dark.page).not.toBe(light.page);
+  expect(dark.banner).toBe(light.banner);
+  expect(page.url()).toBe(link);
+});

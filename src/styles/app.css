@@ -66,8 +66,18 @@
   pointer-events: none;
 }
 #banner:focus-visible {
-  /* The gap keeps the ring visible on a background of any colour. */
-  box-shadow: 0 0 0 2px var(--color-shell);
+  /* A band under the ring and on both sides of it, so it shows on a background of any colour. */
+  box-shadow: 0 0 0 6px var(--color-shell);
+}
+
+/* In the dark, only the picture itself has the colour of the banner, not the full width. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.banner-only) .stage {
+    background: var(--color-paper-3);
+  }
+  :root:not(.banner-only) #banner {
+    background: var(--banner-paper);
+  }
 }
 
 /* The banner alone: a view that links can ask for, and full screen. Whatever else is on the page
@@ -95,10 +105,10 @@
   background: var(--banner-paper, transparent);
 }
 .banner-only .no-paper {
-  --banner-paper: var(--color-shell);
+  --banner-paper: var(--color-clam);
 }
 .banner-only .no-paper.dark {
-  --banner-paper: var(--color-ink);
+  --banner-paper: var(--color-slate);
 }
 .banner-only.embedded:not(:fullscreen) .no-paper {
   background: none;
@@ -118,6 +128,13 @@
 .stage-controls .icon-button {
   inline-size: var(--control);
   block-size: var(--control);
+}
+/* A low frame has little banner to spare. */
+@media (max-height: 12rem) {
+  .stage-controls .icon-button {
+    inline-size: 32px;
+    block-size: 32px;
+  }
 }
 .banner-only:fullscreen #edit {
   display: none;
@@ -638,11 +655,11 @@ input[type='range'] {
   border: 1px solid var(--color-muted);
   border-radius: var(--radius-inner);
   background: var(--swatch);
-  color: var(--color-ink);
+  color: var(--color-slate);
   cursor: pointer;
 }
 .swatch.dark {
-  color: var(--color-shell);
+  color: var(--color-clam);
 }
 .swatch .icon {
   visibility: hidden;
