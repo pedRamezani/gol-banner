@@ -115,7 +115,8 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
-#text-help.full {
+#text-help.full,
+.help.warning {
   color: var(--color-ink);
   font-weight: 600;
 }

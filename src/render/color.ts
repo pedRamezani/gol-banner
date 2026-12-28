@@ -10,6 +10,8 @@ export interface Palette {
   readonly background: string;
 }
 
+/** What WCAG 2 asks of graphics (success criterion 1.4.11). */
+const MIN_CONTRAST = 3;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function isHexColor(value: string): boolean {
@@ -20,6 +22,30 @@ export function parseHexColor(value: string): Rgb {
   if (!isHexColor(value)) throw new RangeError(`Not a #rrggbb colour: ${value}`);
   const bits = Number.parseInt(value.slice(1), 16);
   return { r: bits >> 16, g: (bits >> 8) & 255, b: bits & 255 };
+}
+
+/** WCAG contrast ratio, from 1 for equal lightness to 21 for black on white. */
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function luminance(color: string): number {
+  const linear = (channel: number): number => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const { r, g, b } = parseHexColor(color);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/** Why a banner in these colours is blank or hard to see, or nothing if it is fine. */
+export function describeContrast({ cells, background }: Palette): string {
+  if (cells === background) {
+    return 'Cells and background are the same colour, so the banner looks blank.';
+  }
+  if (contrastRatio(cells, background) >= MIN_CONTRAST) return '';
+  return 'These colours have little contrast, so the banner is hard to see.';
 }
 
 /** Hue in degrees, saturation and value from 0 to 1. */
@@ -50,6 +76,11 @@ export function hsvToHex({ h, s, v }: Hsv): string {
       .padStart(2, '0');
   };
   return `#${channel(5)}${channel(3)}${channel(1)}`;
+}
+
+/** Whether typing on could still make this a hex value: `d8` can, `zz` cannot. */
+export function isHexStart(value: string): boolean {
+  return /^#?[0-9a-f]{0,6}$/i.test(value.trim());
 }
 
 /** Accept what people type: with or without `#`, three digits or six. */

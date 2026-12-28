@@ -330,11 +330,96 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
   const hex = panel.getByLabel('Hex');
   await hex.fill('nope');
   await hex.press('Tab');
-  await expect(panel.getByText('Use hex digits')).toBeVisible();
+  await expect(panel.getByText('Use three or six digits')).toBeVisible();
   await hex.fill('#D8B56D');
   await expect(page).toHaveURL(/paper=d8b56d/);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+});
+
+test('marks a hex value that cannot be right while it is typed', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByRole('button', { name: 'Cells', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Cells colour' });
+  const hex = panel.getByLabel('Hex');
+  const error = panel.getByText('Use three or six digits, 0–9 and A–F.');
+
+  await hex.fill('');
+  await hex.pressSequentially('d8');
+  await expect(hex).not.toHaveAttribute('aria-invalid');
+  await hex.press('z');
+  await expect(hex).toHaveAttribute('aria-invalid', 'true');
+  await expect(error).toBeVisible();
+  await hex.press('Backspace');
+  await expect(error).toBeHidden();
+
+  await hex.press('Tab');
+  await expect(error).toBeVisible();
+  // The browser fires no change event when the text ends up as it was.
+  await hex.focus();
+  await hex.press('End');
+  await hex.press('b');
+  await hex.press('Backspace');
+  await expect(error).toBeHidden();
+  await hex.press('Tab');
+  await expect(error).toBeVisible();
+
+  await hex.fill('1f7');
+  await hex.press('Enter');
+  await expect(error).toBeHidden();
+  await expect(page).toHaveURL(/cells=11ff77/);
+});
+
+test('warns when the cells hardly show, also for a shared link', async ({ page }) => {
+  await page.goto('/#cells=ffffff');
+  await ready(page);
+  const warning = page.locator('#color-warning');
+  await expect(warning).toContainText('same colour');
+
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await expect(warning).toContainText('same colour');
+
+  await page.getByRole('button', { name: 'Background', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Background colour' });
+  await panel.getByRole('button', { name: 'Shell' }).click();
+  await expect(warning).toContainText('little contrast');
+  await panel.getByRole('button', { name: 'Navy' }).click();
+  await expect(warning).toBeEmpty();
+});
+
+test('announces the colour warning once a drag settles, not at every step', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await ready(page);
+  await page.getByRole('button', { name: 'Cells', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Cells colour' });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const box = await panel.getByRole('slider', { name: 'Shade' }).boundingBox();
+  if (!box) throw new Error('The shade field has no box');
+  const warning = page.locator('#color-warning');
+  await warning.evaluate((element) => {
+    element.dataset.changes = '0';
+    new MutationObserver(() => {
+      element.dataset.changes = String(Number(element.dataset.changes) + 1);
+    }).observe(element, { childList: true });
+  });
+
+  // With the clock stopped, a slow computer cannot turn one drag into several.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const [x, dark, light] = [box.x + 1, box.y + box.height - 1, box.y + 1];
+  await page.mouse.move(x, dark);
+  await page.mouse.down();
+  await page.mouse.move(x, light, { steps: 10 });
+  await page.clock.runFor(300);
+  await page.mouse.move(x, dark, { steps: 10 });
+  await page.mouse.move(x, light, { steps: 10 });
+  await expect(page).toHaveURL(/cells=f/);
+  await expect(warning).toHaveAttribute('data-changes', '0');
+  await page.clock.runFor(1000);
+  await expect(warning).toContainText('little contrast');
+  await expect(warning).toHaveAttribute('data-changes', '1');
+  await page.mouse.up();
 });
 
 test('fills the room it has at any tape length', async ({ page }) => {

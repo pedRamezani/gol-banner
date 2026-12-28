@@ -1,4 +1,11 @@
-import { hsvToHex, normalizeHex, parseHexColor, rgbToHsv, type Hsv } from '../render/color';
+import {
+  hsvToHex,
+  isHexStart,
+  normalizeHex,
+  parseHexColor,
+  rgbToHsv,
+  type Hsv,
+} from '../render/color';
 import { createIcon } from './icons';
 
 const SWATCHES: readonly (readonly [name: string, color: string])[] = [
@@ -22,7 +29,8 @@ const SWATCHES: readonly (readonly [name: string, color: string])[] = [
   ['Pink', '#f2a7b5'],
 ];
 const PANEL_GAP = 6;
-const HEX_HINT = 'Three or six digits';
+const HEX_HINT = 'Three or six digits, 0–9 and A–F';
+const HEX_ERROR = 'Use three or six digits, 0–9 and A–F.';
 let count = 0;
 
 /** A button that opens swatches, a shade field, a hue slider and a hex field. */
@@ -173,6 +181,7 @@ export class ColorPicker {
     label.className = 'hex label';
     this.#help.id = `${id}-help`;
     this.#help.className = 'hex-help';
+    this.#help.role = 'status';
     this.#hex.type = 'text';
     this.#hex.maxLength = 7;
     this.#hex.spellcheck = false;
@@ -182,19 +191,28 @@ export class ColorPicker {
       const color = normalizeHex(this.#hex.value);
       // Three digits may be the start of six, so they wait for the field to be left.
       if (color && this.#hex.value.replace('#', '').length === 6) this.#pick(color);
-      else this.#showError('');
+      else this.#showError(isHexStart(this.#hex.value) ? '' : HEX_ERROR);
     });
-    this.#hex.addEventListener('change', () => {
-      const color = normalizeHex(this.#hex.value);
-      if (color) this.#pick(color);
-      else this.#showError('Use hex digits, such as d8b56d.');
-    });
+    // Enter only fires `change`. Leaving with the text the field was entered with only fires `blur`.
+    for (const type of ['change', 'blur'] as const) {
+      this.#hex.addEventListener(type, () => {
+        this.#commitHex();
+      });
+    }
     label.append('Hex', this.#hex);
     return label;
   }
 
+  #commitHex(): void {
+    const color = normalizeHex(this.#hex.value);
+    if (color && color !== this.#value) this.#pick(color);
+    else this.#showError(color ? '' : HEX_ERROR);
+  }
+
   #showError(message: string): void {
-    this.#help.textContent = message === '' ? HEX_HINT : message;
+    const help = message === '' ? HEX_HINT : message;
+    // Screen readers may repeat a status that is written again, even with the same text.
+    if (this.#help.textContent !== help) this.#help.textContent = help;
     this.#help.classList.toggle('error', message !== '');
     this.#hex.ariaInvalid = message === '' ? null : 'true';
   }
