@@ -113,9 +113,43 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
   const hex = panel.getByLabel('Hex');
   await hex.fill('nope');
   await hex.press('Tab');
-  await expect(panel.getByText('Use hex digits')).toBeVisible();
+  await expect(panel.getByText('Use three or six digits')).toBeVisible();
   await hex.fill('#D8B56D');
   await expect(page).toHaveURL(/paper=d8b56d/);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+});
+
+test('marks a hex value that cannot be right while it is typed', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByRole('button', { name: 'Cells', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Cells colour' });
+  const hex = panel.getByLabel('Hex');
+  const error = panel.getByText('Use three or six digits, 0–9 and A–F.');
+
+  await hex.fill('');
+  await hex.pressSequentially('d8');
+  await expect(hex).not.toHaveAttribute('aria-invalid');
+  await hex.press('z');
+  await expect(hex).toHaveAttribute('aria-invalid', 'true');
+  await expect(error).toBeVisible();
+  await hex.press('Backspace');
+  await expect(error).toBeHidden();
+
+  await hex.press('Tab');
+  await expect(error).toBeVisible();
+  // The browser fires no change event when the text ends up as it was.
+  await hex.focus();
+  await hex.press('End');
+  await hex.press('b');
+  await hex.press('Backspace');
+  await expect(error).toBeHidden();
+  await hex.press('Tab');
+  await expect(error).toBeVisible();
+
+  await hex.fill('1f7');
+  await hex.press('Enter');
+  await expect(error).toBeHidden();
+  await expect(page).toHaveURL(/cells=11ff77/);
 });

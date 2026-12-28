@@ -52,6 +52,11 @@ export function hsvToHex({ h, s, v }: Hsv): string {
   return `#${channel(5)}${channel(3)}${channel(1)}`;
 }
 
+/** Whether typing on could still make this a hex value: `d8` can, `zz` cannot. */
+export function isHexStart(value: string): boolean {
+  return /^#?[0-9a-f]{0,6}$/i.test(value.trim());
+}
+
 /** Accept what people type: with or without `#`, three digits or six. */
 export function normalizeHex(value: string): string | null {
   const digits = value.trim().replace(/^#/, '').toLowerCase();

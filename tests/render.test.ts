@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hsvToHex, normalizeHex, parseHexColor, rgbToHsv } from '../src/render/color';
+import { hsvToHex, isHexStart, normalizeHex, parseHexColor, rgbToHsv } from '../src/render/color';
 import { encodeGif } from '../src/render/gif';
 import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster';
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from '../src/ui/settings';
@@ -177,5 +177,14 @@ describe('colours', () => {
       null,
       null,
     ]);
+  });
+
+  it('tells an unfinished hex value from one that can never be valid', () => {
+    for (const value of ['', '#', 'd8', '#D8B5', ' d8b56d ']) {
+      expect(isHexStart(value), value).toBe(true);
+    }
+    for (const value of ['zzz', 'd8g', '##d8', 'd8#', 'd8b56d1']) {
+      expect(isHexStart(value), value).toBe(false);
+    }
   });
 });
