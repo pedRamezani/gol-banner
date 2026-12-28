@@ -37,6 +37,8 @@ const [saveGif, savePng, saveRle] = saveButtons;
 let settings = decodeSettings(location.hash);
 let run: Run | null = null;
 let rebuildTimer = 0;
+/** The message, if the field had to cut what was typed or pasted into it. */
+let shortened: string | null = null;
 /** The user's own spacing while Golly's banner sets another one. */
 let ownGap: number | null = null;
 let history: { readonly settings: Settings; readonly ownGap: number | null }[] = [];
@@ -140,6 +142,12 @@ function syncControls(): void {
   undo.disabled = history.length === 0;
   reset.disabled = settings.drawing === null;
   controls.classList.toggle('custom-pixels', settings.drawing !== null);
+  syncTextHelp();
+}
+
+function syncTextHelp(): void {
+  const full = settings.text.length >= text.maxLength;
+  textHelp.classList.toggle('full', full && settings.drawing === null);
   textHelp.textContent = describeText();
 }
 
@@ -150,7 +158,14 @@ function describeText(): string {
   if (settings.drawing)
     return 'Printing your own pixels. Typing or changing the lettering replaces them.';
   if (isEmpty()) return 'Type something to put ships on the tape.';
+  const { length } = settings.text;
+  const counter = `${String(length)} of ${String(text.maxLength)} characters`;
   const notes: string[] = [];
+  if (settings.text === shortened) {
+    notes.push(`Shortened to ${String(length)} characters, as longer texts simulate too slowly.`);
+  } else if (length >= text.maxLength) {
+    notes.push(`${counter}.`);
+  }
   const replaced = [...substitutions(settings.text)];
   const missing = replaced.filter(([, printed]) => /^\?+$/.test(printed)).map(([char]) => char);
   const changed = replaced.filter(([char]) => !missing.includes(char));
@@ -163,8 +178,7 @@ function describeText(): string {
     const print = missing.length > 1 ? 'they print' : 'it prints';
     notes.push(`No pixels for ${missing.join(' ')} yet, so ${print} as “?”.`);
   }
-  if (notes.length > 0) return notes.join(' ');
-  return `${String(settings.text.length)} of ${String(text.maxLength)} characters`;
+  return notes.length > 0 ? notes.join(' ') : counter;
 }
 
 function remember(): void {
@@ -219,7 +233,19 @@ function onChoice<T>(name: string, options: readonly T[], apply: (value: T) => v
 controls.addEventListener('submit', (event) => {
   event.preventDefault();
 });
+// The browser cuts at `maxlength` without a word, and fires no `input` if nothing is left.
+let overflows = false;
+text.addEventListener('beforeinput', (event) => {
+  const added = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
+  const replaced = (text.selectionEnd ?? 0) - (text.selectionStart ?? 0);
+  overflows = text.value.length - replaced + added.trimEnd().length > text.maxLength;
+  if (!overflows) return;
+  shortened = text.value;
+  syncTextHelp();
+});
 text.addEventListener('input', () => {
+  shortened = overflows ? text.value : null;
+  overflows = false;
   printLettering({ text: text.value });
 });
 onChoice('lettering', LETTERINGS, (lettering) => {

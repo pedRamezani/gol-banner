@@ -145,6 +145,27 @@ test('copes with an empty message and the longest one', async ({ page }) => {
   await ready(page);
 });
 
+test('says when a text was cut, next to its other problems', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const note = page.locator('#text-help');
+  await message.fill('The quick brown fox jumps over the lazy dog');
+  await expect(message).toHaveValue('The quick brown fox jumps over t');
+  await expect(note).toContainText('Shortened to 32 characters');
+  await message.press('End');
+  await message.press('Backspace');
+  await expect(note).toHaveText('31 of 32 characters');
+  await message.press('t');
+  await expect(note).toHaveText('32 of 32 characters.');
+  await message.press('h');
+  await expect(note).toContainText('Shortened to 32 characters');
+
+  await message.fill('Üß漢 quick brown foxes jump over lazy dogs');
+  await expect(note).toContainText('Shortened to 32 characters');
+  await expect(note).toContainText('Ü prints as U. No pixels for ß 漢 yet, so they print as “?”.');
+});
+
 test('never scrolls sideways', async ({ page }) => {
   for (const width of [320, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
