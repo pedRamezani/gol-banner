@@ -65,6 +65,92 @@
   box-shadow: 0 0 0 5px var(--color-shell);
   pointer-events: none;
 }
+#banner:focus-visible {
+  /* A band under the ring and on both sides of it, so it shows on a background of any colour. */
+  box-shadow: 0 0 0 6px var(--color-shell);
+}
+
+/* In the dark, only the picture itself has the colour of the banner, not the full width. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.banner-only) .stage {
+    background: var(--color-paper-3);
+  }
+  :root:not(.banner-only) #banner {
+    background: var(--banner-paper);
+  }
+}
+
+/* The banner alone: a view that links can ask for, and full screen. Whatever else is on the page
+ * is hidden without being named here. */
+.stage-controls {
+  display: none;
+}
+.banner-only {
+  /* A frame is only see-through in the colour scheme its page gives it, see `embedCode`. */
+  color-scheme: light;
+}
+.banner-only body {
+  background: none;
+}
+.banner-only body > :not(main),
+.banner-only main > :not(.stage) {
+  display: none;
+}
+.banner-only .stage {
+  position: relative;
+  inset: auto;
+  block-size: 100dvh;
+  padding: min(3vmin, var(--space-lg));
+  border: 0;
+  background: var(--banner-paper, transparent);
+}
+.banner-only .no-paper {
+  --banner-paper: var(--color-clam);
+}
+.banner-only .no-paper.dark {
+  --banner-paper: var(--color-slate);
+}
+.banner-only.embedded:not(:fullscreen) .no-paper {
+  background: none;
+}
+.banner-only .stage-controls {
+  position: absolute;
+  inset-block-end: var(--space-xs);
+  inset-inline-end: var(--space-xs);
+  display: flex;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius);
+  background: var(--color-shell);
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+.stage-controls .icon-button {
+  inline-size: var(--control);
+  block-size: var(--control);
+}
+/* A low frame has little banner to spare. */
+@media (max-height: 12rem) {
+  .stage-controls .icon-button {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+}
+.banner-only:fullscreen #edit {
+  display: none;
+}
+.banner-only .resting:not(.paused),
+.banner-only .resting:not(.paused) #banner {
+  cursor: none;
+}
+.banner-only .resting:not(.paused) .stage-controls:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.banner-only .resting:not(.paused) #banner {
+  outline: none;
+  box-shadow: none;
+}
 
 .transport {
   display: grid;
@@ -400,6 +486,7 @@ input[type='range'] {
   color: var(--color-ink);
   font-weight: 600;
   line-height: 1.2;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out);
@@ -475,6 +562,12 @@ input[type='range'] {
 /* Room for a warning, so the settings below stay in place when one appears. */
 #export-size {
   min-block-size: 2lh;
+}
+.alone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-block: var(--space-2xs);
 }
 .colors {
   display: flex;
@@ -562,11 +655,11 @@ input[type='range'] {
   border: 1px solid var(--color-muted);
   border-radius: var(--radius-inner);
   background: var(--swatch);
-  color: var(--color-ink);
+  color: var(--color-slate);
   cursor: pointer;
 }
 .swatch.dark {
-  color: var(--color-shell);
+  color: var(--color-clam);
 }
 .swatch .icon {
   visibility: hidden;

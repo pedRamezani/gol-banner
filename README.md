@@ -35,6 +35,13 @@ Videos come from the browser's own encoder (WebCodecs): H.264 in MP4 where it ca
 otherwise, and no button where it can do neither. They have the same frame times as the GIF, and are
 one pixel larger where its size is odd.
 
+## The banner on its own
+
+Add `&view=banner` to a link to get the running banner without the editor, filling the window. The
+editor has a link to it and copies an `<iframe>` for other websites. With the background set to
+none, the page around the frame shows through, as long as the frame keeps the `color-scheme: light`
+of the copied code.
+
 ## Development
 
 Needs Node 20.19 or newer.

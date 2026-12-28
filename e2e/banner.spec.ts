@@ -813,3 +813,106 @@ test('leads from the banner to how it works and keeps the settings', async ({ pa
     await expect(picture.getByText(part, { exact: true })).toBeVisible();
   }
 });
+
+test('shows the banner alone from a link, and leads to the editor and back', async ({ page }) => {
+  await page.goto('/#text=Hi&view=banner');
+  const visible = (): Promise<string[]> =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('button, input, a, h1, p'))
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => el.id),
+    );
+  const stage = page.locator('#stage');
+  await expect(stage).toHaveCSS('height', `${String(page.viewportSize()?.height)}px`);
+  expect(await visible()).toEqual(['stage-play', 'stage-full-screen', 'edit']);
+
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Hi');
+  await expect(page.locator('#banner')).toBeFocused();
+  await expect(page).toHaveURL(/#text=Hi$/);
+  await page.getByRole('radio', { name: 'Bold' }).check();
+  await expect(page).toHaveURL(/#text=Hi&type=bold$/);
+
+  const open = page.getByRole('link', { name: 'Open banner' });
+  await open.press('Enter');
+  await expect(page).toHaveURL(/type=bold&view=banner$/);
+  await expect(page.locator('#banner')).toBeFocused();
+  await expect(open).toBeHidden();
+  await page.goBack();
+  await expect(open).toBeFocused();
+});
+
+test('goes full screen by keyboard and gives the focus back', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The emulated phone has the keyboard of a computer');
+  await page.goto('/#text=Hi');
+  const open = page.locator('#full-screen');
+  await open.press('Enter');
+  const leave = page.getByRole('button', { name: 'Exit full screen' });
+  await expect(leave).toBeVisible();
+  await expect(page.locator('#banner')).toBeFocused();
+  await expect(page.locator('#edit')).toBeHidden();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await leave.press('Enter');
+  await expect(open).toBeFocused();
+  await expect(page).toHaveURL(/#text=Hi$/);
+});
+
+test('runs inside a page that shows through, and can start without motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto('/#text=Hi&paper=none');
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (code) => {
+      document.body.innerHTML = code;
+      document.body.style.background = 'rgb(0, 200, 0)';
+      return Promise.resolve();
+    };
+  });
+  await ready(page);
+  await page.locator('#copy-embed').click();
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('#edit')).toHaveAttribute('target', '_blank');
+  const play = frame.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeVisible();
+  // The corner of the frame is the colour of the page behind it.
+  const shot = (await page.locator('iframe').screenshot()).toString('base64');
+  const corner = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    context?.drawImage(image, 0, 0);
+    return Array.from(context?.getImageData(1, 1, 1, 1).data ?? []);
+  }, shot);
+  // Brave adds a little noise to the colours that pages read back.
+  expect(corner[0]).toBeLessThan(10);
+  expect(corner[1]).toBeGreaterThan(190);
+  await play.click();
+  await expect(frame.getByRole('button', { name: 'Pause', exact: true })).toBeAttached();
+});
+
+test('follows the system into the dark and leaves the banner’s colours alone', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const look = (): Promise<{ stone: number; page: string; banner: string }> =>
+    page.evaluate(() => {
+      // The first letter has a stone in the corner.
+      const board = document.getElementById('board') as HTMLCanvasElement;
+      const at = 5 * devicePixelRatio;
+      return {
+        stone: board.getContext('2d')?.getImageData(at, at, 1, 1).data[1] ?? -1,
+        page: getComputedStyle(document.body).backgroundColor,
+        banner: document.getElementById('stage')?.style.getPropertyValue('--banner-paper') ?? '',
+      };
+    });
+  const [light, link] = [await look(), page.url()];
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await look()).stone).toBeGreaterThan(200);
+  const dark = await look();
+  expect(light.stone).toBeLessThan(60);
+  expect(dark.page).not.toBe(light.page);
+  expect(dark.banner).toBe(light.banner);
+  expect(page.url()).toBe(link);
+});

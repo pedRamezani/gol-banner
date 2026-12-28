@@ -1,4 +1,4 @@
-import { setIcon } from './icons';
+import { setIcon, type IconName } from './icons';
 
 /** The element with this id, checked to be of the expected type. */
 export function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -29,11 +29,16 @@ export function download(data: BlobPart, type: string, filename: string): void {
 }
 
 /** Put a text on the clipboard, and say on the button whether that worked. */
-export function copyText(button: HTMLButtonElement, text: () => string, label: string): void {
-  const report = (icon: 'check' | 'copy', result: string): void => {
+export function copyText(
+  button: HTMLButtonElement,
+  text: () => string,
+  label: string,
+  idle: IconName = 'copy',
+): void {
+  const report = (icon: IconName, result: string): void => {
     setIcon(button, icon, result);
     setTimeout(() => {
-      setIcon(button, 'copy', label);
+      setIcon(button, idle, label);
     }, 1600);
   };
   // Without HTTPS there is no clipboard at all, which throws before there is a promise.
@@ -43,7 +48,7 @@ export function copyText(button: HTMLButtonElement, text: () => string, label: s
       report('check', 'Copied');
     },
     () => {
-      report('copy', 'Copy failed');
+      report(idle, 'Copy failed');
     },
   );
 }

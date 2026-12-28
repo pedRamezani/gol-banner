@@ -70,6 +70,10 @@ export class Board {
     new ResizeObserver(() => {
       this.#draw();
     }).observe(this.#scroller);
+    // The colours come from the theme.
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      this.#draw();
+    });
   }
 
   /** Whether a mouse stroke is under way. */
