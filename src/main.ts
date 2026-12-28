@@ -247,14 +247,14 @@ saveGif?.addEventListener('click', () => {
     });
 });
 savePng?.addEventListener('click', () => {
-  const { width, height } = stage.canvas;
+  const { width, height } = stage.picture;
   const canvas = document.createElement('canvas');
   canvas.width = width * settings.scale;
   canvas.height = height * settings.scale;
   const context = canvas.getContext('2d');
   if (!context) return;
   context.imageSmoothingEnabled = false;
-  context.drawImage(stage.canvas, 0, 0, canvas.width, canvas.height);
+  context.drawImage(stage.picture, 0, 0, canvas.width, canvas.height);
   canvas.toBlob((blob) => {
     if (blob) download(blob, 'image/png', filename('png'));
   });

@@ -10,13 +10,18 @@ export interface View {
 }
 
 const LOUPE_CELL = 3;
+/** Fill at least this share of the room before giving up on whole device pixels per dot. */
+const GOOD_FIT = 0.95;
 
 /** The banner itself, and the loupe that shows the cells behind its dots. */
 export class Stage {
-  readonly canvas = byId('banner', HTMLCanvasElement);
+  /** The banner at one pixel per dot, whatever size it is shown at. */
+  readonly picture = document.createElement('canvas');
+  readonly #canvas = byId('banner', HTMLCanvasElement);
   readonly #element = byId('stage', HTMLElement);
   readonly #loupe = byId('loupe', HTMLCanvasElement);
-  readonly #context = context2d(this.canvas);
+  readonly #pictureContext = context2d(this.picture);
+  readonly #context = context2d(this.#canvas);
   readonly #loupeContext = context2d(this.#loupe);
   #run: Run | null = null;
   #cells: Uint32Array = new Uint32Array();
@@ -26,19 +31,19 @@ export class Stage {
 
   constructor(view: View) {
     this.#view = view;
-    this.canvas.addEventListener('pointermove', (event) => {
+    this.#canvas.addEventListener('pointermove', (event) => {
       this.#pointAt(event);
     });
-    this.canvas.addEventListener('pointerdown', (event) => {
+    this.#canvas.addEventListener('pointerdown', (event) => {
       this.#pointAt(event);
     });
-    this.canvas.addEventListener('pointerleave', () => {
+    this.#canvas.addEventListener('pointerleave', () => {
       this.#setFocus(null);
     });
-    this.canvas.addEventListener('blur', () => {
+    this.#canvas.addEventListener('blur', () => {
       this.#setFocus(null);
     });
-    this.canvas.addEventListener('keydown', (event) => {
+    this.#canvas.addEventListener('keydown', (event) => {
       this.#onKey(event);
     });
     new ResizeObserver(() => {
@@ -63,12 +68,12 @@ export class Stage {
     if (!run) return;
     const { palette, cellsPerDot } = this.#view;
     const raster = rasterize(this.#cells, run.field.width, this.#rect(run), cellsPerDot);
-    if (this.canvas.width !== raster.width || this.canvas.height !== raster.height) {
-      this.canvas.width = raster.width;
-      this.canvas.height = raster.height;
-      this.#fit();
+    const resized = this.picture.width !== raster.width || this.picture.height !== raster.height;
+    if (resized) {
+      this.picture.width = raster.width;
+      this.picture.height = raster.height;
     }
-    const image = this.#context.createImageData(raster.width, raster.height);
+    const image = this.#pictureContext.createImageData(raster.width, raster.height);
     const on = parseHexColor(palette.cells);
     const off = parseHexColor(palette.background);
     for (let i = 0; i < raster.dots.length; i++) {
@@ -78,7 +83,16 @@ export class Stage {
       image.data[i * 4 + 2] = b;
       image.data[i * 4 + 3] = 255;
     }
-    this.#context.putImageData(image, 0, 0);
+    this.#pictureContext.putImageData(image, 0, 0);
+    if (resized) this.#fit();
+    else this.#paint();
+  }
+
+  /** Copy the picture to the page, every dot a square of whole pixels. */
+  #paint(): void {
+    const { width, height } = this.#canvas;
+    this.#context.imageSmoothingEnabled = false;
+    this.#context.drawImage(this.picture, 0, 0, width, height);
     this.#drawLoupe();
   }
 
@@ -86,20 +100,29 @@ export class Stage {
     return cropRect(run.field, this.#view.crop);
   }
 
-  /** Largest whole number of device pixels per dot that fits, so dots stay even. */
+  /**
+   * Whole device pixels per dot where that nearly fills the room, so dots stay crisp. Otherwise
+   * the dots are drawn at the next whole size and the browser scales that down smoothly, which
+   * keeps them even at any size.
+   */
   #fit(): void {
-    const { width, height } = this.canvas;
+    const { width, height } = this.picture;
     const style = getComputedStyle(this.#element);
     const roomX = this.#element.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
     const roomY = this.#element.clientHeight - 2 * Number.parseFloat(style.paddingTop);
     const room = Math.min(roomX / width, roomY / height) * devicePixelRatio;
-    const scale = (room >= 1 ? Math.floor(room) : room) / devicePixelRatio;
-    this.canvas.style.inlineSize = `${String(width * scale)}px`;
-    this.canvas.style.blockSize = `${String(height * scale)}px`;
+    if (!(room > 0)) return;
+    const whole = Math.floor(room);
+    const scale = whole >= room * GOOD_FIT ? whole : room;
+    this.#canvas.width = width * Math.ceil(scale);
+    this.#canvas.height = height * Math.ceil(scale);
+    this.#canvas.style.inlineSize = `${String((width * scale) / devicePixelRatio)}px`;
+    this.#canvas.style.blockSize = `${String((height * scale) / devicePixelRatio)}px`;
+    this.#paint();
   }
 
   #pointAt(event: PointerEvent): void {
-    const box = this.canvas.getBoundingClientRect();
+    const box = this.#canvas.getBoundingClientRect();
     this.#setFocus({
       x: (event.clientX - box.left) / box.width,
       y: (event.clientY - box.top) / box.height,
@@ -139,7 +162,7 @@ export class Stage {
       this.#loupe.width = pixels;
       this.#loupe.height = pixels;
     }
-    const canvasBox = this.canvas.getBoundingClientRect();
+    const canvasBox = this.#canvas.getBoundingClientRect();
     const stageBox = this.#element.getBoundingClientRect();
     const x = canvasBox.left - stageBox.left + focus.x * canvasBox.width - size / 2;
     const y = canvasBox.top - stageBox.top + focus.y * canvasBox.height - size / 2;

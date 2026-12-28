@@ -119,3 +119,23 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 });
+
+test('fills the room it has at any tape length', async ({ page }) => {
+  for (const tape of [30, 90, 110, 125, 160]) {
+    await page.goto('about:blank');
+    await page.goto(`/#text=Hello+World&tape=${String(tape)}`);
+    // The first frame sets the size; the rest of the loop does not matter here.
+    await expect(page.locator('#readout')).toContainText('generation', { ignoreCase: true });
+    const filled = await page.locator('#banner').evaluate((banner) => {
+      const stage = banner.parentElement;
+      if (!stage) return 0;
+      const style = getComputedStyle(stage);
+      const width = stage.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
+      const height = stage.clientHeight - 2 * Number.parseFloat(style.paddingTop);
+      const box = banner.getBoundingClientRect();
+      return Math.max(box.width / width, box.height / height);
+    });
+    expect(filled, `with ${String(tape)} columns`).toBeGreaterThan(0.94);
+    expect(filled, `with ${String(tape)} columns`).toBeLessThan(1.01);
+  }
+});
