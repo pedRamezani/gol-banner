@@ -104,7 +104,7 @@ test('leaves the background out and says what the files look like', async ({ pag
   await ready(page);
   const size = page.locator('#export-size');
   const before = await size.innerText();
-  await page.getByRole('radio', { name: '3', exact: true }).check();
+  await page.getByRole('radio', { name: 'Large' }).check();
   await expect(size).not.toHaveText(before);
 
   await page.getByRole('button', { name: 'Background', exact: true }).click();
@@ -149,6 +149,81 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
   await expect(page).not.toHaveURL(/pixels=/);
 });
 
+test('takes undo and redo by keyboard, but leaves typing to the browser', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const redo = page.getByRole('button', { name: 'Redo' });
+  await message.fill('Hello Life!');
+  const board = page.locator('#board');
+  await board.press('Space');
+  await board.press('ArrowDown');
+  await board.press('Space');
+  const drawn = page.url();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page).not.toHaveURL(drawn);
+  await expect(page).toHaveURL(/pixels=/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page).not.toHaveURL(/pixels=/);
+  // One undo too many must not reach the browser, which would take back the typing.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(message).toHaveValue('Hello Life!');
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.keyboard.press('Control+y');
+  await expect(page).toHaveURL(drawn);
+  await expect(redo).toBeDisabled();
+
+  // An undo in the middle of a stroke would be lost under the rest of it.
+  await undo.click();
+  const box = await boardBox(page);
+  await page.mouse.move(box.x + 4, box.y + box.height - 4);
+  await page.mouse.down();
+  await expect(redo).toBeDisabled();
+  const stroke = page.url();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(page.url()).toBe(stroke);
+  await page.mouse.up();
+
+  await message.press('ControlOrMeta+z');
+  await expect(message).toHaveValue('Hello Life');
+  await expect(page).not.toHaveURL(/pixels=/);
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await message.press('x');
+  await expect(redo).toBeDisabled();
+});
+
+test('clears the board and moves the drawing, one undo step each', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const press = (name: string): Promise<void> =>
+    page.getByRole('button', { name, exact: true }).click();
+  await press('Clear');
+  await expect(page.locator('#text-help')).toContainText('The board is empty');
+  for (const name of ['Clear', 'Move left', 'Move up', 'Move down', 'Move right']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
+  }
+  await page.locator('#board').press('Space');
+  const corner = page.url();
+  await expect(page.getByRole('button', { name: 'Move left' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Move up' })).toBeDisabled();
+  await press('Move right');
+  await press('Move down');
+  const drawn = drawing(page);
+  expect(drawn && getPixel(drawn, 1, 1)).toBe(true);
+  await press('Move left');
+  await press('Move up');
+  expect(page.url()).toBe(corner);
+  for (let step = 0; step < 4; step++) await press('Undo');
+  expect(page.url()).toBe(corner);
+  await press('Undo');
+  await press('Undo');
+  await expect(page).not.toHaveURL(/pixels=/);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
 test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
   await page.goto('/#gap=10');
   await ready(page);
@@ -156,6 +231,8 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   // The slider counts through stops, so the columns are read from the address.
   const columns = (): number => linked(page).gap;
   const label = await slider.getAttribute('aria-valuetext');
+  const shown = await page.locator('#gap-value').innerText();
+  expect(label).toBe(`At least ${shown.replace('+', '')}`);
   const golly = page.getByRole('button', { name: 'Load Golly’s banner' });
   const reset = page.getByRole('button', { name: 'Back to lettering' });
   const undo = page.getByRole('button', { name: 'Undo' });
@@ -281,6 +358,58 @@ test('pauses and seeks', async ({ page }) => {
   await expect(page.locator('#readout')).toContainText('Generation 0 of');
 });
 
+test('steps through single generations and saves the one on show', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const readout = page.locator('#readout');
+  const png = async (): Promise<Buffer> => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'PNG' }).click(),
+    ]);
+    return contents(download);
+  };
+  await page.getByLabel('Go to generation').fill('100');
+  await page.keyboard.press('Enter');
+  await expect(readout).toContainText('Generation 100 of');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const before = await png();
+  await page.getByRole('button', { name: 'Forward 1 generation' }).click();
+  await expect(readout).toContainText('Generation 101 of');
+  await expect(page.locator('#seek')).toHaveValue('101');
+  expect((await png()).equals(before)).toBe(false);
+  await page.getByRole('button', { name: 'Back 1 generation' }).click();
+  expect((await png()).equals(before)).toBe(true);
+
+  await page.getByLabel('Go to generation').fill('999999');
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(readout).toContainText('Generation 100 of');
+});
+
+test('names the generation on the timeline without announcing playback', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const seek = page.locator('#seek');
+  const readout = page.locator('#readout');
+  await expect(readout).toHaveAttribute('aria-live', 'off');
+  await page.locator('#jump-to').fill('100');
+  await page.keyboard.press('Enter');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 100 of 966');
+  await expect(readout).toHaveAttribute('aria-live', 'polite');
+  await seek.press('ArrowRight');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 101 of 966');
+
+  // Focus stays on the slider while it plays, so its text has to hold still.
+  await page.locator('#play').evaluate((button: HTMLButtonElement) => {
+    button.click();
+  });
+  await expect.poll(async () => seek.inputValue()).not.toBe('101');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 101 of 966');
+  await page.locator('#play').click();
+  const value = await seek.inputValue();
+  await expect(seek).toHaveAttribute('aria-valuetext', `Generation ${value} of 966`);
+});
+
 test('keeps a paused position when the speed or the lettering changes', async ({ page }) => {
   test.slow(); // It simulates five loops.
   const position = async (): Promise<{ at: number; loop: number }> => {
@@ -295,16 +424,14 @@ test('keeps a paused position when the speed or the lettering changes', async ({
   };
   await page.goto('/#text=Hello%20World');
   await ready(page);
-  await page.locator('#seek').fill('120');
+  // Between two frames at every speed, so the exact generation has to survive.
+  await page.locator('#seek').fill('2663');
   const start = await position();
-  expect(start.at).toBeGreaterThan(1000);
+  expect(start.at).toBe(2663);
 
   for (const speed of ['Slow', 'Fast']) {
     await choose(speed);
-    const { at, loop } = await position();
-    expect(loop).toBe(start.loop);
-    // The nearest frame is at most half a step away.
-    expect(Math.abs(at - start.at)).toBeLessThanOrEqual(46);
+    expect(await position()).toEqual(start);
   }
   await choose('Normal');
   expect(await position()).toEqual(start);
@@ -534,6 +661,44 @@ test('pins the magnifier by pointer and changes its zoom', async ({ page, isMobi
   await expect(loupe).toBeHidden();
 });
 
+test('plays, pauses and steps by keyboard while the banner has focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const readout = page.locator('#readout');
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await page.locator('#banner').focus();
+  const top = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Space');
+  await expect(play).toBeVisible();
+  const at = Number(await page.locator('#seek').inputValue());
+  await page.keyboard.press('.');
+  await expect(readout).toContainText(`Generation ${String(at + 1)} of`);
+  await page.keyboard.press(',');
+  await expect(readout).toContainText(`Generation ${String(at)} of`);
+  await page.keyboard.press('Space');
+  await expect(pause).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+
+  // The same while the small banner sticks to the top.
+  await page.locator('#tape').evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  const scrolled = await page.evaluate(() => scrollY);
+  expect(scrolled).toBeGreaterThan(top);
+  await page.keyboard.press('Space');
+  await expect(play).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(pause).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+
+  // Everywhere else, Space does what it always did.
+  await page.locator('#galaxies').press('Space');
+  await page.locator('#text').press('Space');
+  await expect(pause).toBeVisible();
+});
+
 test('works the magnifier by keyboard alone', async ({ page }) => {
   await page.goto('/');
   await ready(page);
@@ -565,11 +730,73 @@ test('works the magnifier by keyboard alone', async ({ page }) => {
 test('starts with a readable tape on phones without changing links', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
   const link = page.url();
   await page.setViewportSize(isMobile ? { width: 1280, height: 800 } : { width: 375, height: 800 });
   await page.goto('about:blank');
   await page.goto(link);
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
+});
+
+test('shows slider values without moving the page', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const height = (): Promise<number> => page.locator('#controls').evaluate((el) => el.scrollHeight);
+  const before = await height();
+  for (const [value, columns] of [
+    ['30', '30 columns'],
+    ['160', '160 columns'],
+  ] as const) {
+    await page.locator('#tape').fill(value);
+    await expect(page.locator('#tape-value')).toHaveText(columns);
+    await expect(page.locator('#tape')).toHaveAttribute('aria-valuetext', columns);
+    expect(await height()).toBe(before);
+  }
+});
+
+test('keeps a smaller banner in view that never covers the focused control', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByLabel('Pin magnifier').check();
+  // Where the pinned magnifier points, as a fraction of the banner, and what covers the page.
+  const measure = (): Promise<{ x: number; y: number; top: number; bottom: number }> =>
+    page.evaluate(() => {
+      const box = (id: string): DOMRect =>
+        document.getElementById(id)?.getBoundingClientRect() ?? new DOMRect();
+      const [banner, loupe, stage] = [box('banner'), box('loupe'), box('stage')];
+      return {
+        x: (loupe.x + loupe.width / 2 - banner.x) / banner.width,
+        y: (loupe.y + loupe.height / 2 - banner.y) / banner.height,
+        top: banner.top,
+        bottom: stage.bottom,
+      };
+    });
+  const pageHeight = (): Promise<number> =>
+    page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await pageHeight();
+
+  // Going backwards, controls come in from under the banner.
+  await page.getByRole('radio', { name: 'Low, like Golly' }).focus();
+  for (let i = 0; i < 12; i++) {
+    const focused = await page.evaluate(() => ({
+      id: document.activeElement?.id ?? '',
+      top: (
+        document.activeElement?.closest('label') ?? document.activeElement
+      )?.getBoundingClientRect().top,
+    }));
+    const { bottom } = await measure();
+    expect(focused.top, `stop ${String(i)}, ${focused.id}`).toBeGreaterThanOrEqual(bottom);
+    await page.keyboard.press('Shift+Tab');
+  }
+
+  await page.locator('#tape').evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await expect.poll(async () => (await measure()).top).toBeGreaterThanOrEqual(0);
+  const { x, y, bottom } = await measure();
+  expect(x).toBeCloseTo(0.5, 1);
+  expect(y).toBeCloseTo(0.5, 1);
+  expect(bottom).toBeLessThan((page.viewportSize()?.height ?? 0) / 4);
+  expect(await pageHeight()).toBe(before);
 });

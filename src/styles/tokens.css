@@ -40,6 +40,8 @@
   --loupe: 200px;
   --picker: 280px;
   --stage: clamp(200px, 40dvh, 360px);
+  /* What stays in view while scrolling. `svh` keeps it still when a phone hides its address bar. */
+  --stage-compact: clamp(112px, 20svh, 180px);
   --container: 1440px;
   --gutter: 40px;
   --radius: 6px;
@@ -58,5 +60,13 @@
     --gutter: 16px;
     --control: 44px;
     --loupe: 160px;
+    --stage: 220px;
+    --stage-compact: 112px;
+  }
+}
+/* Too short to give any of it away, such as a page zoomed in very far. */
+@media (max-height: 20rem) {
+  :root {
+    --stage-compact: 0px;
   }
 }

@@ -26,12 +26,17 @@
 }
 
 /* The banner */
+/* Sticks once only its lower end shows. The box keeps its height, so nothing under it moves, and
+ * `Stage` fits the banner to the part that is left. */
 .stage {
-  position: relative;
+  position: sticky;
+  inset-block-start: calc(var(--stage-compact) - var(--stage));
+  z-index: 1;
   display: grid;
   place-items: center;
   block-size: var(--stage);
   padding: var(--space-md) var(--gutter);
+  border-block-end: 1px solid var(--color-rule);
   background: var(--banner-paper, var(--color-shell));
   overflow: clip;
 }
@@ -43,6 +48,8 @@
   --banner-paper: var(--checks-dark);
 }
 #banner {
+  /* The room kept free under the banner is not for itself, or focus would scroll to the top. */
+  scroll-margin-block-start: calc(-1 * (var(--stage-compact) + var(--space-lg)));
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -50,8 +57,8 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  inline-size: var(--loupe);
-  block-size: var(--loupe);
+  inline-size: min(var(--loupe), calc(var(--stage-shown, 100%) - 2 * var(--space-xs)));
+  aspect-ratio: 1;
   border-radius: var(--radius-round);
   background: var(--banner-paper);
   outline: 3px solid var(--color-ink);
@@ -61,7 +68,7 @@
 
 .transport {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 19rem;
+  grid-template-columns: 6rem auto minmax(0, 1fr) 19rem;
   align-items: center;
   gap: var(--space-md);
   max-width: var(--container);
@@ -72,6 +79,71 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-xs);
+}
+.steps .button {
+  gap: var(--space-2xs);
+  padding-inline: var(--space-sm);
+}
+#step-forward {
+  flex-direction: row-reverse;
+}
+.playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-xl);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: 0 var(--gutter) var(--space-sm);
+}
+.jump {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.jump input {
+  inline-size: 6.5rem;
+  block-size: var(--control);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  background: var(--color-shell);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.jump input:focus-visible {
+  outline-offset: -3px;
+}
+.jump input:user-invalid {
+  border-color: var(--color-error);
+}
+.shortcuts,
+.shortcuts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-md);
+}
+.shortcuts {
+  flex: 1 1 32rem;
+}
+.shortcuts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+kbd {
+  padding-inline: var(--space-2xs);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-inner);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
 }
 
 .magnifier {
@@ -163,6 +235,19 @@
   gap: var(--space-lg);
   margin-block: var(--space-sm) var(--space-lg);
 }
+.tape-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-md) var(--space-lg);
+  margin-block-start: var(--space-lg);
+}
+.galaxies {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0 var(--space-md);
+}
 .choice {
   min-width: 0;
   margin: 0;
@@ -175,6 +260,9 @@
   border: 1px solid var(--color-muted);
   border-radius: var(--radius);
   overflow: clip;
+}
+.segments + .help {
+  margin-block-start: var(--space-2xs);
 }
 .segments label {
   position: relative;
@@ -228,6 +316,17 @@
   flex-direction: column;
   min-width: 0;
 }
+.slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.slider-value {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 input[type='range'] {
   inline-size: 100%;
   min-block-size: var(--control);
@@ -248,6 +347,25 @@ input[type='range'] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-md);
+}
+.moves {
+  display: flex;
+  gap: var(--space-2xs);
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.icon-button:active:not(:disabled) {
+  background: var(--color-paper-3);
 }
 .board-scroller {
   margin-block: var(--space-2xs);
@@ -320,6 +438,9 @@ input[type='range'] {
   }
   .button.primary:hover:not(:disabled) {
     background: var(--color-ink-2);
+  }
+  .icon-button:hover:not(:disabled, :active) {
+    background: var(--color-paper-2);
   }
   .text-button:hover:not(:disabled) {
     text-decoration-thickness: 2px;
@@ -556,17 +677,17 @@ input[type='range'] {
     flex-basis: 100%;
     order: 1;
   }
-  .stage {
-    block-size: 220px;
-  }
   .transport {
     grid-template-columns: 6rem minmax(0, 1fr);
+    gap: var(--space-xs);
   }
+  #seek,
   .readout {
     grid-column: 1 / -1;
     text-align: start;
   }
-  .message-options {
+  .message-options,
+  .tape-options {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-sm);
   }
@@ -576,5 +697,16 @@ input[type='range'] {
   }
   .segments label {
     padding-inline: var(--space-xs);
+  }
+  .board-actions {
+    gap: var(--space-xs) var(--space-md);
+  }
+  /* The padding of the first arrow hangs out, so its icon lines up with the others. */
+  .moves {
+    margin-inline-start: calc(-1 * var(--space-sm));
+  }
+  .icon-button {
+    inline-size: var(--control);
+    block-size: var(--control);
   }
 }

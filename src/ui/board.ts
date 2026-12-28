@@ -72,6 +72,11 @@ export class Board {
     }).observe(this.#scroller);
   }
 
+  /** Whether a mouse stroke is under way. */
+  get busy(): boolean {
+    return this.#placing !== null;
+  }
+
   /** Show another bitmap. During a stroke this waits until the pointer is released. */
   setBitmap(bitmap: Bitmap): void {
     if (this.#placing !== null) {

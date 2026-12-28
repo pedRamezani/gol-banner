@@ -28,7 +28,7 @@
           height="130"
           tabindex="0"
           role="img"
-          aria-label="The animated banner. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
+          aria-label="The animated banner. Press Space to play or pause it, and comma or full stop to go back or forward one generation. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
         ></canvas>
         <canvas id="loupe" class="loupe" aria-hidden="true" hidden></canvas>
         <noscript
@@ -40,8 +40,48 @@
 
       <div class="transport">
         <button type="button" class="button" id="play" data-icon="pause">Pause</button>
+        <div class="steps">
+          <button
+            type="button"
+            class="button"
+            id="step-back"
+            data-icon="back"
+            aria-label="Back 1 generation"
+            title="Back 1 generation"
+          >
+            1
+          </button>
+          <button
+            type="button"
+            class="button"
+            id="step-forward"
+            data-icon="forward"
+            aria-label="Forward 1 generation"
+            title="Forward 1 generation"
+          >
+            1
+          </button>
+        </div>
         <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position in the loop" />
         <output id="readout" class="readout" for="seek"></output>
+      </div>
+      <div class="playback">
+        <form class="jump" id="jump" autocomplete="off">
+          <label class="label" for="jump-to">Go to generation</label>
+          <input type="number" id="jump-to" inputmode="numeric" min="0" max="0" required />
+          <button type="submit" class="button">Go</button>
+        </form>
+        <div class="shortcuts help for-mouse">
+          <p id="shortcuts-title">Keys on the banner</p>
+          <ul aria-labelledby="shortcuts-title">
+            <li><kbd>Space</kbd> play or pause</li>
+            <li><kbd>Comma</kbd> <kbd>Full stop</kbd> back or on one generation</li>
+            <li><kbd>Arrows</kbd> move the magnifier</li>
+            <li><kbd>+</kbd> <kbd>−</kbd> zoom it</li>
+            <li><kbd>Enter</kbd> pin it</li>
+            <li><kbd>Esc</kbd> hide it</li>
+          </ul>
+        </div>
       </div>
 
       <div class="magnifier">
@@ -92,7 +132,10 @@
               </div>
             </fieldset>
             <div class="slider">
-              <label class="label" for="gap">Space between repeats</label>
+              <div class="slider-head">
+                <label class="label" for="gap">Space between repeats</label>
+                <span class="slider-value" id="gap-value" aria-hidden="true"></span>
+              </div>
               <input type="range" id="gap" name="gap" min="0" max="1" />
             </div>
           </div>
@@ -100,9 +143,61 @@
           <div class="board-head">
             <h2 class="label" id="board-title">Pixels</h2>
             <div class="board-actions">
-              <button type="button" class="text-button" id="undo" data-icon="undo" disabled>
+              <button
+                type="button"
+                class="text-button"
+                id="undo"
+                data-icon="undo"
+                aria-keyshortcuts="Meta+Z Control+Z"
+                disabled
+              >
                 Undo
               </button>
+              <button
+                type="button"
+                class="text-button"
+                id="redo"
+                data-icon="redo"
+                aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y"
+                disabled
+              >
+                Redo
+              </button>
+              <button type="button" class="text-button" id="clear" data-icon="trash">Clear</button>
+              <div class="moves" role="group" aria-label="Move the drawing">
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-left"
+                  data-icon="left"
+                  aria-label="Move left"
+                  title="Move left"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-up"
+                  data-icon="up"
+                  aria-label="Move up"
+                  title="Move up"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-down"
+                  data-icon="down"
+                  aria-label="Move down"
+                  title="Move down"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-right"
+                  data-icon="right"
+                  aria-label="Move right"
+                  title="Move right"
+                ></button>
+              </div>
               <button type="button" class="text-button" id="reset" data-icon="reload" disabled>
                 Back to lettering
               </button>
@@ -123,9 +218,46 @@
           <p class="help" id="board-help">
             <span class="for-mouse">Click or drag to place stones.</span>
             <span class="for-touch">Tap to place stones, swipe to scroll.</span> Every stone becomes
-            one spaceship on the tape.
+            one spaceship on the tape. The arrows move the drawing until a stone reaches the edge.
           </p>
           <p class="visually-hidden" id="board-status" role="status"></p>
+
+          <div class="tape-options">
+            <div class="slider">
+              <div class="slider-head">
+                <label class="label" for="tape">Tape length</label>
+                <span class="slider-value" id="tape-value" aria-hidden="true"></span>
+              </div>
+              <input
+                type="range"
+                id="tape"
+                name="tape"
+                min="30"
+                max="160"
+                step="5"
+                aria-describedby="tape-help"
+              />
+              <p class="help" id="tape-help">How many columns of pixels show at once.</p>
+            </div>
+            <fieldset class="choice">
+              <legend class="label">Speed</legend>
+              <div class="segments">
+                <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
+                <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
+                <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+              </div>
+            </fieldset>
+            <div class="galaxies">
+              <label class="check"
+                ><input type="checkbox" id="galaxies" aria-describedby="galaxies-help" /><span
+                  >Galaxies at the end</span
+                ></label
+              >
+              <p class="help" id="galaxies-help">
+                Spinning patterns that decorate the left end of the tape.
+              </p>
+            </div>
+          </div>
         </section>
 
         <section class="output" aria-label="Picture and downloads">
@@ -163,6 +295,17 @@
           </div>
           <p class="help" id="export-size"></p>
           <p class="help" id="export-status" role="status"></p>
+          <fieldset class="choice" aria-describedby="scale-help">
+            <legend class="label">File size</legend>
+            <div class="segments">
+              <label><input type="radio" name="scale" value="1" /><span>Small</span></label>
+              <label><input type="radio" name="scale" value="2" /><span>Medium</span></label>
+              <label><input type="radio" name="scale" value="3" /><span>Large</span></label>
+            </div>
+            <p class="help" id="scale-help">
+              Each dot is 1, 2 or 3 pixels wide in the GIF, video and PNG.
+            </p>
+          </fieldset>
           <div class="colors">
             <div class="color" id="cells"></div>
             <div class="color" id="paper"></div>
@@ -170,47 +313,34 @@
           </div>
           <p class="help warning" id="color-warning" role="status"></p>
 
-          <fieldset class="choice">
+          <fieldset class="choice" aria-describedby="crop-help">
             <legend class="label">Show</legend>
             <div class="segments">
-              <label><input type="radio" name="crop" value="trimmed" /><span>Trimmed</span></label>
+              <label
+                ><input type="radio" name="crop" value="trimmed" /><span
+                  >Part of machine</span
+                ></label
+              >
               <label
                 ><input type="radio" name="crop" value="machine" /><span>Whole machine</span></label
               >
               <label><input type="radio" name="crop" value="tape" /><span>Tape only</span></label>
             </div>
+            <p class="help" id="crop-help">
+              The machine on the right sends your message along the tape.
+            </p>
           </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Speed</legend>
+          <fieldset class="choice" aria-describedby="zoom-help">
+            <legend class="label">Detail</legend>
             <div class="segments">
-              <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
-              <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
-              <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+              <label
+                ><input type="radio" name="zoom" value="8" /><span>Low, like Golly</span></label
+              >
+              <label><input type="radio" name="zoom" value="4" /><span>Medium</span></label>
+              <label><input type="radio" name="zoom" value="2" /><span>High</span></label>
             </div>
+            <p class="help" id="zoom-help">Each dot covers 8, 4 or 2 cells of the Game of Life.</p>
           </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Cells per dot</legend>
-            <div class="segments">
-              <label><input type="radio" name="zoom" value="8" /><span>8, like Golly</span></label>
-              <label><input type="radio" name="zoom" value="4" /><span>4</span></label>
-              <label><input type="radio" name="zoom" value="2" /><span>2</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Pixels per dot in the file</legend>
-            <div class="segments">
-              <label><input type="radio" name="scale" value="1" /><span>1</span></label>
-              <label><input type="radio" name="scale" value="2" /><span>2</span></label>
-              <label><input type="radio" name="scale" value="3" /><span>3</span></label>
-            </div>
-          </fieldset>
-          <div class="slider">
-            <label class="label" for="tape">Tape length</label>
-            <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
-          </div>
-          <label class="check"
-            ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
-          >
         </section>
       </form>
     </main>

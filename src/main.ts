@@ -1,8 +1,15 @@
 import '@fontsource-variable/golos-text';
-import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
+import {
+  createBitmap,
+  inkWidth,
+  resizeColumns,
+  shift,
+  trimColumns,
+  type Bitmap,
+  type Point,
+} from './ticker/bitmap';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
-import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
 import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
@@ -11,8 +18,16 @@ import { ColorPicker } from './ui/color-picker';
 import { byId, copyText, radios } from './ui/dom';
 import { Exports } from './ui/exports';
 import { placeIcons, setIcon } from './ui/icons';
-import { Player } from './ui/player';
-import { decodeSettings, encodeSettings, GAP, startSettings, type Settings } from './ui/settings';
+import { loopOf, Player } from './ui/player';
+import { Replay } from './ui/replay';
+import {
+  decodeSettings,
+  encodeSettings,
+  GAP,
+  MAX_DRAWING,
+  startSettings,
+  type Settings,
+} from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -26,12 +41,25 @@ const controls = byId('controls', HTMLFormElement);
 const text = byId('text', HTMLInputElement);
 const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
+const gapValue = byId('gap-value', HTMLElement);
 const tape = byId('tape', HTMLInputElement);
+const tapeValue = byId('tape-value', HTMLElement);
 const galaxies = byId('galaxies', HTMLInputElement);
+const banner = byId('banner', HTMLCanvasElement);
 const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
+const jump = byId('jump', HTMLFormElement);
+const jumpTo = byId('jump-to', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
 const undo = byId('undo', HTMLButtonElement);
+const redo = byId('redo', HTMLButtonElement);
+const clear = byId('clear', HTMLButtonElement);
+const moves: readonly (readonly [HTMLButtonElement, Point])[] = [
+  [byId('move-left', HTMLButtonElement), { column: -1, row: 0 }],
+  [byId('move-up', HTMLButtonElement), { column: 0, row: -1 }],
+  [byId('move-down', HTMLButtonElement), { column: 0, row: 1 }],
+  [byId('move-right', HTMLButtonElement), { column: 1, row: 0 }],
+];
 const reset = byId('reset', HTMLButtonElement);
 const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
@@ -51,7 +79,13 @@ let warningTimer = 0;
 let shortened: string | null = null;
 /** The user's own spacing while Golly's banner sets another one. */
 let ownGap: number | null = null;
-let history: { readonly settings: Settings; readonly ownGap: number | null }[] = [];
+interface Step {
+  readonly settings: Settings;
+  readonly ownGap: number | null;
+}
+let history: Step[] = [];
+/** Steps taken back, the latest last. Any new edit ends them. */
+let undone: Step[] = [];
 
 placeIcons();
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
@@ -68,11 +102,13 @@ const paperPicker = new ColorPicker(
 );
 
 const stage = new Stage(settings);
-const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showFrame);
+const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showPosition);
+const replay = new Replay();
 const board = new Board(message(settings).bitmap, {
   onStroke: remember,
   onChange: (drawing) => {
-    update({ drawing });
+    // Dark columns on the right would count towards the widest drawing a link can hold.
+    update({ drawing: trimColumns(drawing) });
   },
 });
 const simulation = new Simulation({
@@ -80,9 +116,10 @@ const simulation = new Simulation({
     run = next;
     if (rebuildTimer === 0) outdated = false;
     player.setProgress(next.frames.length, next.plan);
-    seek.max = String(next.plan.frames - 1);
+    seek.max = String(loopOf(next.plan) - 1);
+    jumpTo.max = seek.max;
     syncDownloads();
-    showFrame();
+    showPosition();
   },
   onFail: () => {
     exportStatus.textContent = 'The simulation stopped. Reload the page to start it again.';
@@ -93,6 +130,12 @@ const downloads = new Exports(simulation, stage.picture, settings);
 /** What the settings print, before it is fitted to a loop. */
 function printed(from: Settings): Bitmap {
   return from.drawing ?? setText(from.text, from.lettering);
+}
+
+/** The printed pixels moved by one square. Null where a stone would leave the board. */
+function moved(by: Point): Bitmap | null {
+  const drawing = shift(printed(settings), by);
+  return drawing && drawing.columns <= MAX_DRAWING.columns ? drawing : null;
 }
 
 function isEmpty(): boolean {
@@ -144,6 +187,8 @@ function syncControls(): void {
   if (text.value !== settings.text) text.value = settings.text;
   syncGap();
   tape.value = String(settings.tapeColumns);
+  tapeValue.textContent = `${String(settings.tapeColumns)} columns`;
+  tape.setAttribute('aria-valuetext', tapeValue.textContent);
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
   paperPicker.setValue(settings.palette.background);
@@ -160,6 +205,9 @@ function syncControls(): void {
   }
   swap.disabled = settings.palette.background === null;
   undo.disabled = history.length === 0;
+  redo.disabled = undone.length === 0;
+  clear.disabled = isEmpty();
+  for (const [button, by] of moves) button.disabled = moved(by) === null;
   reset.disabled = settings.drawing === null;
   controls.classList.toggle('custom-pixels', settings.drawing !== null);
   syncTextHelp();
@@ -187,6 +235,7 @@ function syncGap(): void {
   gap.max = String(gaps.length - 1);
   gap.value = String(chosen);
   gap.setAttribute('aria-valuetext', `At least ${String(gaps[chosen])} columns`);
+  gapValue.textContent = `${String(gaps[chosen])}+ columns`;
 }
 
 function describeText(): string {
@@ -222,26 +271,42 @@ function describeText(): string {
 function remember(): void {
   history.push({ settings, ownGap });
   if (history.length > UNDO_LIMIT) history.shift();
+  undone = [];
+}
+
+/** Go to the latest step of one list, and leave the current state on the other. */
+function travel(from: Step[], to: Step[]): void {
+  // A stroke would go on with the pixels it started from.
+  if (board.busy) return;
+  const step = from.pop();
+  if (!step) return;
+  to.push({ settings, ownGap });
+  const { text: oldText, lettering, drawing, gap: oldGap } = step.settings;
+  ownGap = step.ownGap;
+  update({ text: oldText, lettering, drawing, gap: oldGap });
 }
 
 /** Drop the pixels from the board, and the spacing that came with them. */
 function printLettering(patch: Partial<Settings> = {}): void {
   if (settings.drawing) remember();
+  undone = [];
   const restored = ownGap ?? settings.gap;
   ownGap = null;
   update({ gap: restored, ...patch, drawing: null });
 }
 
-function showFrame(): void {
+function showPosition(): void {
   if (!run) return;
   const { frames } = run;
+  const cells = replay.cellsAt(run, player.generation);
   // While a paused position is still on its way, the picture stays as it is. Only a
   // different machine shows its latest frame at once.
-  if (player.frame < frames.length || !shown || !isSameMachine(run, shown)) {
-    stage.show(run, Math.min(player.frame, frames.length - 1));
+  const picture = cells ?? (shown && isSameMachine(run, shown) ? undefined : frames.at(-1));
+  if (picture) {
+    stage.show(run, picture);
     shown = run;
   }
-  showPosition(run);
+  syncPosition(run, cells?.length ?? 0);
 }
 
 function isSameMachine(a: Run, b: Run): boolean {
@@ -254,19 +319,41 @@ function isSameMachine(a: Run, b: Run): boolean {
   );
 }
 
-function showPosition({ plan, frames }: Run): void {
-  seek.value = String(player.frame);
-  const loop = plan.columns * PERIOD;
-  const cells = frames[player.frame]?.length ?? 0;
-  readout.textContent =
-    frames.length < plan.frames
-      ? `Simulating ${number.format(frames.length * plan.step)} of ${number.format(loop)} generations`
-      : `Generation ${number.format(player.frame * plan.step)} of ${number.format(loop)}, ${number.format(cells)} cells`;
+function syncPosition({ plan, frames }: Run, cells: number): void {
+  const loop = number.format(loopOf(plan));
+  const position = `Generation ${number.format(player.generation)} of ${loop}`;
+  const simulating = frames.length < plan.frames;
+  const focused = document.activeElement === seek;
+  seek.value = String(player.generation);
+  // Screen readers may read out every change of the slider in focus and of the readout. So
+  // the slider only follows playback while it is elsewhere, and the readout stays quiet
+  // where it would interrupt or repeat what the slider says.
+  if (!player.playing || !focused) seek.setAttribute('aria-valuetext', position);
+  readout.ariaLive = player.playing || simulating || focused ? 'off' : 'polite';
+  readout.textContent = simulating
+    ? `Simulating ${number.format(frames.length * plan.step)} of ${loop} generations`
+    : `${position}, ${number.format(cells)} cells`;
 }
 
 function syncPlay(): void {
   if (player.playing) setIcon(play, 'pause', 'Pause');
   else setIcon(play, 'play', 'Play');
+}
+
+function togglePlay(): void {
+  player.playing = !player.playing;
+  syncPlay();
+  showPosition();
+}
+
+function pause(): void {
+  player.playing = false;
+  syncPlay();
+}
+
+function stepBy(generations: number): void {
+  pause();
+  player.stepBy(generations);
 }
 
 /** Wire a radio group to the setting it controls. */
@@ -317,7 +404,12 @@ gap.addEventListener('input', () => {
   const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
   if (chosen === undefined) return;
   ownGap = null;
-  history = history.map((step) => ({ settings: { ...step.settings, gap: chosen }, ownGap: null }));
+  const respace = (step: Step): Step => ({
+    settings: { ...step.settings, gap: chosen },
+    ownGap: null,
+  });
+  history = history.map(respace);
+  undone = undone.map(respace);
   update({ gap: chosen });
 });
 tape.addEventListener('input', () => {
@@ -332,11 +424,39 @@ swap.addEventListener('click', () => {
   update({ palette: { cells: background, background: cells } });
 });
 undo.addEventListener('click', () => {
-  const previous = history.pop();
-  if (!previous) return;
-  const { text: oldText, lettering, drawing, gap: oldGap } = previous.settings;
-  ownGap = previous.ownGap;
-  update({ text: oldText, lettering, drawing, gap: oldGap });
+  travel(history, undone);
+});
+redo.addEventListener('click', () => {
+  travel(undone, history);
+});
+clear.addEventListener('click', () => {
+  if (board.busy) return;
+  remember();
+  update({ drawing: createBitmap(1, printed(settings).rows) });
+});
+for (const [button, by] of moves) {
+  button.addEventListener('click', () => {
+    const drawing = moved(by);
+    if (board.busy || !drawing) return;
+    remember();
+    update({ drawing });
+  });
+}
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || (key !== 'z' && !isRedo)) return;
+  // Text fields have their own undo.
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.matches('[type="text"], [type="number"]')
+  )
+    return;
+  if (history.length + undone.length === 0) return;
+  // The browser would undo typing in the message from here, and that replaces the pixels.
+  event.preventDefault();
+  if (isRedo) travel(undone, history);
+  else travel(history, undone);
 });
 reset.addEventListener('click', () => {
   printLettering();
@@ -347,14 +467,45 @@ byId('golly', HTMLButtonElement).addEventListener('click', () => {
   update({ drawing: GOLLY_ARTWORK, gap: 4 });
 });
 
-play.addEventListener('click', () => {
-  player.playing = !player.playing;
-  syncPlay();
+play.addEventListener('click', togglePlay);
+banner.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === ' ') {
+    // Also for a key held down, which would scroll the page.
+    event.preventDefault();
+    if (!event.repeat) togglePlay();
+  }
+  if (event.key === ',') stepBy(-1);
+  if (event.key === '.') stepBy(1);
 });
+// A drag covers many generations, so it goes from frame to frame, which needs no simulation.
+let dragging = false;
+seek.addEventListener('pointerdown', () => {
+  dragging = true;
+});
+for (const type of ['change', 'keydown'] as const) {
+  seek.addEventListener(type, () => {
+    dragging = false;
+  });
+}
 seek.addEventListener('input', () => {
-  player.playing = false;
-  syncPlay();
-  player.seek(seek.valueAsNumber);
+  pause();
+  const step = dragging && run ? run.plan.step : 1;
+  const last = run ? loopOf(run.plan) - step : 0;
+  player.seek(Math.min(Math.round(seek.valueAsNumber / step) * step, last));
+});
+for (const [id, generations] of [
+  ['step-back', -1],
+  ['step-forward', 1],
+] as const) {
+  byId(id, HTMLButtonElement).addEventListener('click', () => {
+    stepBy(generations);
+  });
+}
+jump.addEventListener('submit', (event) => {
+  event.preventDefault();
+  pause();
+  player.seek(jumpTo.valueAsNumber);
 });
 
 const copyLink = byId('copy-link', HTMLButtonElement);
@@ -363,6 +514,7 @@ copyLink.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', () => {
   ownGap = null;
+  undone = [];
   update(decodeSettings(location.hash));
 });
 

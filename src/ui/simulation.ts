@@ -99,7 +99,9 @@ export class Simulation {
         if (message.task === 'run') this.#listeners.onFail();
         else if (message.task === 'gif') this.#abandon('The GIF could not be drawn');
         else
-          this.#abandon('This browser cannot make a video this large. Try fewer pixels per dot.');
+          this.#abandon(
+            'This browser cannot make a video this large. Choose a smaller file size or less detail.',
+          );
         break;
       case 'done':
         break;

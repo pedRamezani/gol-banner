@@ -34,6 +34,8 @@ export class Stage {
   /** Where the loupe points, as a fraction of the banner. */
   #focus: { x: number; y: number } | null = null;
   #level = 1;
+  /** How much of the stage was scrolled out of view when the banner was last fitted. */
+  #hidden = 0;
 
   constructor(view: View) {
     this.#view = view;
@@ -69,6 +71,9 @@ export class Stage {
     new ResizeObserver(() => {
       this.#fit();
     }).observe(this.#element);
+    window.addEventListener('scroll', () => {
+      if (this.#hiddenHeight() !== this.#hidden) this.#fit();
+    });
   }
 
   setView(view: View): void {
@@ -81,9 +86,9 @@ export class Stage {
     this.draw();
   }
 
-  show(run: Run, frame: number): void {
+  show(run: Run, cells: Uint32Array): void {
     this.#run = run;
-    this.#cells = run.frames[frame] ?? this.#cells;
+    this.#cells = cells;
     this.draw();
   }
 
@@ -128,6 +133,12 @@ export class Stage {
     return cropRect(run.field, this.#view.crop);
   }
 
+  /** The height of the stage above the window. It sticks before all of it is gone. */
+  #hiddenHeight(): number {
+    const { top, height } = this.#element.getBoundingClientRect();
+    return Math.min(height, Math.max(0, -top));
+  }
+
   /**
    * Whole device pixels per dot where that nearly fills the room, so dots stay crisp. Otherwise
    * the dots are drawn at the next whole size and the browser scales that down smoothly, which
@@ -137,7 +148,10 @@ export class Stage {
     const { width, height } = this.picture;
     const style = getComputedStyle(this.#element);
     const roomX = this.#element.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
-    const roomY = this.#element.clientHeight - 2 * Number.parseFloat(style.paddingTop);
+    this.#hidden = this.#hiddenHeight();
+    const shown = this.#element.clientHeight - this.#hidden;
+    const roomY = shown - 2 * Number.parseFloat(style.paddingTop);
+    this.#element.style.setProperty('--stage-shown', `${String(shown)}px`);
     const room = Math.min(roomX / width, roomY / height) * devicePixelRatio;
     if (!(room > 0)) return;
     const whole = Math.floor(room);
@@ -146,6 +160,8 @@ export class Stage {
     this.#canvas.height = height * Math.ceil(scale);
     this.#canvas.style.inlineSize = `${String((width * scale) / devicePixelRatio)}px`;
     this.#canvas.style.blockSize = `${String((height * scale) / devicePixelRatio)}px`;
+    // In the middle of the part that shows.
+    this.#canvas.style.translate = `0 ${String(this.#hidden / 2)}px`;
     this.#paint();
   }
 

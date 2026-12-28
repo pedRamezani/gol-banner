@@ -61,6 +61,31 @@ export function resizeColumns(bitmap: Bitmap, columns: number): Bitmap {
   return out;
 }
 
+/** Copy of the bitmap without the dark columns on the right, but at least one column wide. */
+export function trimColumns(bitmap: Bitmap): Bitmap {
+  return resizeColumns(bitmap, Math.max(1, inkWidth(bitmap)));
+}
+
+/**
+ * The lit pixels moved by some columns and rows, trimmed on the right. Grows to the right as
+ * needed. Null if there is nothing to move or a pixel would fall off another edge.
+ */
+export function shift(bitmap: Bitmap, by: Point): Bitmap | null {
+  const ink = inkWidth(bitmap);
+  const columns = ink + by.column;
+  if (ink === 0 || columns < 1) return null;
+  const out = createBitmap(columns, bitmap.rows);
+  for (let y = 0; y < bitmap.rows; y++) {
+    for (let x = 0; x < bitmap.columns; x++) {
+      if (!getPixel(bitmap, x, y)) continue;
+      const to = { column: x + by.column, row: y + by.row };
+      if (!hasSquare(out, to)) return null;
+      out.bits[to.row * columns + to.column] = 1;
+    }
+  }
+  return out;
+}
+
 /** Width up to and including the last lit column. */
 export function inkWidth(bitmap: Bitmap): number {
   for (let x = bitmap.columns - 1; x >= 0; x--) {
