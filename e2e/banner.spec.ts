@@ -84,6 +84,24 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   await expect(gap).toHaveValue('17');
 });
 
+test('shows that the message is not in use while the board has its own pixels', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const colour = (): Promise<string> => message.evaluate((el) => getComputedStyle(el).color);
+  const inUse = await colour();
+  await page.getByRole('button', { name: 'Load Golly’s banner' }).click();
+  await expect(page.locator('#text-help')).toContainText('changing the lettering replaces them');
+  expect(await colour()).not.toBe(inUse);
+  await page.getByRole('radio', { name: 'Bold' }).check();
+  await expect(page).not.toHaveURL(/pixels=/);
+  expect(await colour()).toBe(inUse);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page).toHaveURL(/pixels=/);
+});
+
 test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);

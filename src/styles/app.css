@@ -173,6 +173,16 @@
   box-shadow: inset 0 0 0 4px var(--color-focus);
 }
 
+/* While the board holds custom pixels, the message and its lettering are not in use. */
+.custom-pixels .text-input {
+  background: transparent;
+  color: var(--color-muted);
+}
+.custom-pixels .segments label:has([name='lettering']:checked) {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+}
+
 .slider {
   display: flex;
   flex-direction: column;
@@ -492,6 +502,10 @@ input[type='range'] {
   .message-options {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-sm);
+  }
+  /* Room for two lines, so the board stays put when the note changes. */
+  #text-help {
+    min-block-size: 2lh;
   }
   .segments label {
     padding-inline: var(--space-xs);

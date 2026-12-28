@@ -19,6 +19,7 @@ const REBUILD_DELAY_MS = 120;
 const UNDO_LIMIT = 100;
 const number = new Intl.NumberFormat('en');
 
+const controls = byId('controls', HTMLFormElement);
 const text = byId('text', HTMLInputElement);
 const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
@@ -138,6 +139,7 @@ function syncControls(): void {
   }
   undo.disabled = history.length === 0;
   reset.disabled = settings.drawing === null;
+  controls.classList.toggle('custom-pixels', settings.drawing !== null);
   textHelp.textContent = describeText();
 }
 
@@ -145,7 +147,8 @@ function describeText(): string {
   if (settings.drawing && isEmpty()) {
     return 'The board is empty. Place a stone or type a message.';
   }
-  if (settings.drawing) return 'You are printing your own pixels. Typing replaces them.';
+  if (settings.drawing)
+    return 'Printing your own pixels. Typing or changing the lettering replaces them.';
   if (isEmpty()) return 'Type something to put ships on the tape.';
   const missing = unsupportedCharacters(settings.text);
   if (missing.length > 0) return `No pixels for ${missing.join(' ')} yet, so it prints as “?”.`;
@@ -201,7 +204,7 @@ function onChoice<T>(name: string, options: readonly T[], apply: (value: T) => v
   }
 }
 
-byId('controls', HTMLFormElement).addEventListener('submit', (event) => {
+controls.addEventListener('submit', (event) => {
   event.preventDefault();
 });
 text.addEventListener('input', () => {
