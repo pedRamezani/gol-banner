@@ -36,7 +36,9 @@ const [saveGif, savePng, saveRle] = saveButtons;
 let settings = decodeSettings(location.hash);
 let run: Run | null = null;
 let rebuildTimer = 0;
-const history: Settings[] = [];
+/** The user's own spacing while Golly's banner sets another one. */
+let ownGap: number | null = null;
+let history: { readonly settings: Settings; readonly ownGap: number | null }[] = [];
 
 placeIcons();
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
@@ -128,8 +130,16 @@ function describeText(): string {
 }
 
 function remember(): void {
-  history.push(settings);
+  history.push({ settings, ownGap });
   if (history.length > UNDO_LIMIT) history.shift();
+}
+
+/** Drop the pixels from the board, and the spacing that came with them. */
+function printLettering(patch: Partial<Settings> = {}): void {
+  if (settings.drawing) remember();
+  const restored = ownGap ?? settings.gap;
+  ownGap = null;
+  update({ gap: restored, ...patch, drawing: null });
 }
 
 function showFrame(): void {
@@ -172,12 +182,10 @@ byId('controls', HTMLFormElement).addEventListener('submit', (event) => {
   event.preventDefault();
 });
 text.addEventListener('input', () => {
-  if (settings.drawing) remember();
-  update({ text: text.value, drawing: null });
+  printLettering({ text: text.value });
 });
 onChoice('lettering', LETTERINGS, (lettering) => {
-  if (settings.drawing) remember();
-  update({ lettering, drawing: null });
+  printLettering({ lettering });
 });
 onChoice('crop', CROPS, (crop) => {
   update({ crop });
@@ -192,7 +200,11 @@ onChoice('scale', [1, 2, 3], (scale) => {
   update({ scale });
 });
 gap.addEventListener('input', () => {
-  update({ gap: gap.valueAsNumber });
+  // Undo does not cover the slider, so its value holds for the earlier steps too.
+  const chosen = gap.valueAsNumber;
+  ownGap = null;
+  history = history.map((step) => ({ settings: { ...step.settings, gap: chosen }, ownGap: null }));
+  update({ gap: chosen });
 });
 tape.addEventListener('input', () => {
   update({ tapeColumns: tape.valueAsNumber });
@@ -207,15 +219,16 @@ byId('swap', HTMLButtonElement).addEventListener('click', () => {
 undo.addEventListener('click', () => {
   const previous = history.pop();
   if (!previous) return;
-  const { text: oldText, lettering, drawing, gap: oldGap } = previous;
+  const { text: oldText, lettering, drawing, gap: oldGap } = previous.settings;
+  ownGap = previous.ownGap;
   update({ text: oldText, lettering, drawing, gap: oldGap });
 });
 reset.addEventListener('click', () => {
-  remember();
-  update({ drawing: null });
+  printLettering();
 });
 byId('golly', HTMLButtonElement).addEventListener('click', () => {
   remember();
+  ownGap ??= settings.gap;
   update({ drawing: GOLLY_ARTWORK, gap: 4 });
 });
 
@@ -291,6 +304,7 @@ copyLink.addEventListener('click', () => {
   );
 });
 window.addEventListener('hashchange', () => {
+  ownGap = null;
   update(decodeSettings(location.hash));
 });
 

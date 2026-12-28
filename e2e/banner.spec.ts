@@ -57,6 +57,33 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
   await expect(page).not.toHaveURL(/pixels=/);
 });
 
+test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
+  await page.goto('/#gap=10');
+  await ready(page);
+  const gap = page.locator('#gap');
+  const golly = page.getByRole('button', { name: 'Load Golly’s banner' });
+  const reset = page.getByRole('button', { name: 'Back to lettering' });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await golly.click();
+  await golly.click();
+  await expect(gap).toHaveValue('4');
+  await reset.click();
+  await expect(gap).toHaveValue('10');
+  await undo.click();
+  await expect(gap).toHaveValue('4');
+  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await expect(gap).toHaveValue('10');
+
+  await golly.click();
+  await gap.fill('15');
+  await undo.click();
+  await expect(gap).toHaveValue('15');
+  await golly.click();
+  await gap.fill('17');
+  await reset.click();
+  await expect(gap).toHaveValue('17');
+});
+
 test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
