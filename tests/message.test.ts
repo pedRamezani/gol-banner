@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { decodeRle, encodeRle } from '../src/life/rle';
 import {
+  bitmapFromRows,
   createBitmap,
   getPixel,
   inkWidth,
   resizeColumns,
+  shift,
+  trimColumns,
   withLine,
   type Bitmap,
+  type Point,
 } from '../src/ticker/bitmap';
 import { LETTERINGS, letteringRows, setText, substitutions } from '../src/ticker/font';
 import { PERIOD } from '../src/ticker/machine';
@@ -110,6 +114,35 @@ describe('withLine', () => {
   it('runs up to the edge when an end is off the board', () => {
     const drawn = withLine(empty, { column: 3, row: 1 }, { column: 9, row: 1 }, true);
     expect(print(drawn)).toEqual(['......', '...###', '......']);
+  });
+});
+
+describe('shift', () => {
+  const left = { column: -1, row: 0 };
+  const right = { column: 1, row: 0 };
+  const up = { column: 0, row: -1 };
+  const down = { column: 0, row: 1 };
+  const move = (bitmap: Bitmap, ...steps: Point[]): Bitmap | null =>
+    steps.reduce<Bitmap | null>((moved, by) => moved && shift(moved, by), bitmap);
+
+  it('comes back to the same drawing from every side', () => {
+    const drawing = bitmapFromRows(['.....', '..##.', '.#...', '.....']);
+    const start = trimColumns(drawing);
+    expect(move(drawing, left, up, right, right, right, down, down, left, left, up)).toEqual(start);
+    const loop = resizeColumns(start, 21);
+    expect(move(loop, ...Array<Point>(40).fill(right), ...Array<Point>(40).fill(left))).toEqual(
+      start,
+    );
+  });
+
+  it('stops where a stone would leave the board, and widens it on the right', () => {
+    const dot = bitmapFromRows(['#']);
+    for (const by of [left, up, down]) expect(shift(dot, by)).toBeNull();
+    expect(shift(dot, right)).toEqual(bitmapFromRows(['.#']));
+  });
+
+  it('has nothing to move on an empty board', () => {
+    for (const by of [left, right, up, down]) expect(shift(createBitmap(3, 3), by)).toBeNull();
   });
 });
 
