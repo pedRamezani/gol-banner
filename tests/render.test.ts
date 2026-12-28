@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hsvToHex, isHexStart, normalizeHex, parseHexColor, rgbToHsv } from '../src/render/color';
+import {
+  contrastRatio,
+  describeContrast,
+  hsvToHex,
+  isHexStart,
+  normalizeHex,
+  parseHexColor,
+  rgbToHsv,
+} from '../src/render/color';
 import { encodeGif } from '../src/render/gif';
 import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster';
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from '../src/ui/settings';
@@ -177,6 +185,17 @@ describe('colours', () => {
       null,
       null,
     ]);
+  });
+
+  it('warns about cells that hardly show on their background', () => {
+    const warning = (cells: string, background: string): string =>
+      describeContrast({ cells, background });
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21);
+    expect(contrastRatio('#777777', '#ffffff')).toBeCloseTo(4.48, 2);
+    expect(describeContrast(DEFAULTS.palette)).toBe('');
+    expect(warning('#ffffff', '#ffffff')).toContain('same colour');
+    expect(warning('#f7f6f0', '#ffffff')).toContain('little contrast');
+    expect(warning('#ffffff', '#f7f6f0')).toBe(warning('#f7f6f0', '#ffffff'));
   });
 
   it('tells an unfinished hex value from one that can never be valid', () => {

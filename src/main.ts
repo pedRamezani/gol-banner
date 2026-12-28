@@ -5,6 +5,7 @@ import { LETTERINGS, setText, unsupportedCharacters } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, type LoopPlan } from './ticker/plan';
+import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
@@ -16,6 +17,8 @@ import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
 const REBUILD_DELAY_MS = 120;
+/** Long enough that dragging through colours does not announce every step. */
+const WARNING_DELAY_MS = 400;
 const UNDO_LIMIT = 100;
 const number = new Intl.NumberFormat('en');
 
@@ -29,6 +32,7 @@ const seek = byId('seek', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
 const undo = byId('undo', HTMLButtonElement);
 const reset = byId('reset', HTMLButtonElement);
+const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
 const saveButtons = ['save-gif', 'save-png', 'save-rle'].map((id) => byId(id, HTMLButtonElement));
 const [saveGif, savePng, saveRle] = saveButtons;
@@ -36,6 +40,7 @@ const [saveGif, savePng, saveRle] = saveButtons;
 let settings = decodeSettings(location.hash);
 let run: Run | null = null;
 let rebuildTimer = 0;
+let warningTimer = 0;
 const history: Settings[] = [];
 
 placeIcons();
@@ -104,6 +109,7 @@ function syncControls(): void {
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
   paperPicker.setValue(settings.palette.background);
+  scheduleColorWarning();
   const chosen: Readonly<Record<string, string>> = {
     lettering: settings.lettering,
     crop: settings.crop,
@@ -117,6 +123,15 @@ function syncControls(): void {
   undo.disabled = history.length === 0;
   reset.disabled = settings.drawing === null;
   textHelp.textContent = describeText();
+}
+
+function scheduleColorWarning(): void {
+  clearTimeout(warningTimer);
+  warningTimer = window.setTimeout(() => {
+    const warning = describeContrast(settings.palette);
+    // Screen readers may repeat a status that is written again, even with the same text.
+    if (colorWarning.textContent !== warning) colorWarning.textContent = warning;
+  }, WARNING_DELAY_MS);
 }
 
 function describeText(): string {

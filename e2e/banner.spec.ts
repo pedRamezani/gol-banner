@@ -153,3 +153,44 @@ test('marks a hex value that cannot be right while it is typed', async ({ page }
   await expect(error).toBeHidden();
   await expect(page).toHaveURL(/cells=11ff77/);
 });
+
+test('warns when the cells hardly show, also for a shared link', async ({ page }) => {
+  await page.goto('/#cells=ffffff');
+  await ready(page);
+  const warning = page.locator('#color-warning');
+  await expect(warning).toContainText('same colour');
+
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await expect(warning).toContainText('same colour');
+
+  await page.getByRole('button', { name: 'Background', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Background colour' });
+  await panel.getByRole('button', { name: 'Shell' }).click();
+  await expect(warning).toContainText('little contrast');
+  await panel.getByRole('button', { name: 'Navy' }).click();
+  await expect(warning).toBeEmpty();
+});
+
+test('announces the colour warning once in a drag, not at every step', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByRole('button', { name: 'Cells', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Cells colour' });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const box = await panel.getByRole('slider', { name: 'Shade' }).boundingBox();
+  if (!box) throw new Error('The shade field has no box');
+  const warning = page.locator('#color-warning');
+  await warning.evaluate((element) => {
+    element.dataset.changes = '0';
+    new MutationObserver(() => {
+      element.dataset.changes = String(Number(element.dataset.changes) + 1);
+    }).observe(element, { childList: true });
+  });
+
+  await page.mouse.move(box.x + 1, box.y + box.height - 1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 1, box.y + 1, { steps: 30 });
+  await expect(warning).not.toBeEmpty();
+  await page.mouse.up();
+  await expect(warning).toHaveAttribute('data-changes', '1');
+});

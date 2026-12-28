@@ -100,6 +100,10 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
+.help.warning {
+  font-weight: 500;
+  color: var(--color-ink);
+}
 .text-input {
   inline-size: 100%;
   margin-block: var(--space-2xs);
