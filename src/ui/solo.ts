@@ -3,6 +3,7 @@ import { setIcon } from './icons';
 
 /** How long the controls stay after the last sign of the user. */
 const REST_MS = 2500;
+const REFUSAL_MS = 1600;
 const root = document.documentElement;
 
 /**
@@ -30,8 +31,13 @@ export class Solo {
       button.hidden = !document.fullscreenEnabled;
       button.addEventListener('click', () => {
         if (!this.active) this.#origin = button;
-        // A refusal leaves everything as it is.
-        this.#switchFullScreen().catch(() => undefined);
+        this.#switchFullScreen().catch(() => {
+          // Browsers may refuse, and only the button in the editor has room to say so.
+          setIcon(open, 'scale', 'Not available');
+          setTimeout(() => {
+            setIcon(open, 'scale', 'Full screen');
+          }, REFUSAL_MS);
+        });
       });
     }
     const link = byId('open-banner', HTMLAnchorElement);
