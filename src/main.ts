@@ -35,6 +35,8 @@ const [saveGif, savePng, saveRle] = saveButtons;
 
 let settings = decodeSettings(location.hash);
 let run: Run | null = null;
+/** The run whose picture is on the banner. */
+let shown: Run | null = null;
 let rebuildTimer = 0;
 const history: Settings[] = [];
 
@@ -134,8 +136,27 @@ function remember(): void {
 
 function showFrame(): void {
   if (!run) return;
-  const { plan, frames } = run;
-  stage.show(run, player.frame);
+  const { frames } = run;
+  // While a paused position is still on its way, the picture stays as it is. Only a
+  // different machine shows its latest frame at once.
+  if (player.frame < frames.length || !shown || !isSameMachine(run, shown)) {
+    stage.show(run, Math.min(player.frame, frames.length - 1));
+    shown = run;
+  }
+  showPosition(run);
+}
+
+function isSameMachine(a: Run, b: Run): boolean {
+  if (a === b) return true;
+  const [start, other] = [a.frames[0], b.frames[0]];
+  return (
+    a.field.width === b.field.width &&
+    start?.length === other?.length &&
+    start?.every((cell, i) => cell === other?.[i]) === true
+  );
+}
+
+function showPosition({ plan, frames }: Run): void {
   seek.value = String(player.frame);
   const loop = plan.columns * PERIOD;
   const cells = frames[player.frame]?.length ?? 0;

@@ -74,6 +74,40 @@ test('pauses and seeks', async ({ page }) => {
   await expect(page.locator('#readout')).toContainText('Generation 0 of');
 });
 
+test('keeps a paused position when the speed or the lettering changes', async ({ page }) => {
+  test.slow(); // It simulates five loops.
+  const position = async (): Promise<{ at: number; loop: number }> => {
+    const text = (await page.locator('#readout').innerText()).replaceAll(',', '');
+    const [at = 0, loop = 0] = Array.from(text.matchAll(/\d+/g), Number);
+    return { at, loop };
+  };
+  const choose = async (label: string): Promise<void> => {
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await expect(page.locator('#save-gif')).toBeDisabled();
+    await ready(page);
+  };
+  await page.goto('/#text=Hello%20World');
+  await ready(page);
+  await page.locator('#seek').fill('120');
+  const start = await position();
+  expect(start.at).toBeGreaterThan(1000);
+
+  for (const speed of ['Slow', 'Fast']) {
+    await choose(speed);
+    const { at, loop } = await position();
+    expect(loop).toBe(start.loop);
+    // The nearest frame is at most half a step away.
+    expect(Math.abs(at - start.at)).toBeLessThanOrEqual(46);
+  }
+  await choose('Normal');
+  expect(await position()).toEqual(start);
+
+  await choose('Light');
+  const light = await position();
+  expect(light.loop).not.toBe(start.loop);
+  expect(light.at / light.loop).toBeCloseTo(start.at / start.loop, 1);
+});
+
 test('copes with an empty message and the longest one', async ({ page }) => {
   await page.goto('/');
   await ready(page);
