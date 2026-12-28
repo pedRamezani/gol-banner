@@ -76,6 +76,9 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
   const board = page.locator('#board');
+  const help = page.locator('#board-help');
+  await expect(help.getByText('Tap to place stones')).toBeVisible({ visible: isMobile });
+  await expect(help.getByText('Click or drag')).toBeVisible({ visible: !isMobile });
   const position = { x: 4, y: 4 };
   await (isMobile ? board.tap({ position }) : board.click({ position }));
   await expect(page).toHaveURL(/pixels=/);

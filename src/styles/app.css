@@ -212,6 +212,17 @@ input[type='range'] {
 #board:focus-visible {
   outline-offset: -2px;
 }
+.for-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+  .for-touch {
+    display: inline;
+  }
+}
 
 /* Controls */
 .icon {
