@@ -92,7 +92,10 @@
               </div>
             </fieldset>
             <div class="slider">
-              <label class="label" for="gap">Space between repeats</label>
+              <div class="slider-head">
+                <label class="label" for="gap">Space between repeats</label>
+                <span class="slider-value" id="gap-value" aria-hidden="true"></span>
+              </div>
               <input type="range" id="gap" name="gap" min="0" max="1" />
             </div>
           </div>
@@ -126,6 +129,43 @@
             one spaceship on the tape.
           </p>
           <p class="visually-hidden" id="board-status" role="status"></p>
+
+          <div class="tape-options">
+            <div class="slider">
+              <div class="slider-head">
+                <label class="label" for="tape">Tape length</label>
+                <span class="slider-value" id="tape-value" aria-hidden="true"></span>
+              </div>
+              <input
+                type="range"
+                id="tape"
+                name="tape"
+                min="30"
+                max="160"
+                step="5"
+                aria-describedby="tape-help"
+              />
+              <p class="help" id="tape-help">How many columns of pixels show at once.</p>
+            </div>
+            <fieldset class="choice">
+              <legend class="label">Speed</legend>
+              <div class="segments">
+                <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
+                <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
+                <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+              </div>
+            </fieldset>
+            <div class="galaxies">
+              <label class="check"
+                ><input type="checkbox" id="galaxies" aria-describedby="galaxies-help" /><span
+                  >Galaxies at the end</span
+                ></label
+              >
+              <p class="help" id="galaxies-help">
+                Spinning patterns that decorate the left end of the tape.
+              </p>
+            </div>
+          </div>
         </section>
 
         <section class="output" aria-label="Picture and downloads">
@@ -147,6 +187,17 @@
             </button>
           </div>
           <p class="help" id="export-status" role="status"></p>
+          <fieldset class="choice" aria-describedby="scale-help">
+            <legend class="label">File size</legend>
+            <div class="segments">
+              <label><input type="radio" name="scale" value="1" /><span>Small</span></label>
+              <label><input type="radio" name="scale" value="2" /><span>Medium</span></label>
+              <label><input type="radio" name="scale" value="3" /><span>Large</span></label>
+            </div>
+            <p class="help" id="scale-help">
+              Each dot is 1, 2 or 3 pixels wide in the GIF and PNG.
+            </p>
+          </fieldset>
           <div class="colors">
             <div class="color" id="cells"></div>
             <div class="color" id="paper"></div>
@@ -154,47 +205,34 @@
           </div>
           <p class="help warning" id="color-warning" role="status"></p>
 
-          <fieldset class="choice">
+          <fieldset class="choice" aria-describedby="crop-help">
             <legend class="label">Show</legend>
             <div class="segments">
-              <label><input type="radio" name="crop" value="trimmed" /><span>Trimmed</span></label>
+              <label
+                ><input type="radio" name="crop" value="trimmed" /><span
+                  >Part of machine</span
+                ></label
+              >
               <label
                 ><input type="radio" name="crop" value="machine" /><span>Whole machine</span></label
               >
               <label><input type="radio" name="crop" value="tape" /><span>Tape only</span></label>
             </div>
+            <p class="help" id="crop-help">
+              The machine on the right sends your message along the tape.
+            </p>
           </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Speed</legend>
+          <fieldset class="choice" aria-describedby="zoom-help">
+            <legend class="label">Detail</legend>
             <div class="segments">
-              <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
-              <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
-              <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+              <label
+                ><input type="radio" name="zoom" value="8" /><span>Low, like Golly</span></label
+              >
+              <label><input type="radio" name="zoom" value="4" /><span>Medium</span></label>
+              <label><input type="radio" name="zoom" value="2" /><span>High</span></label>
             </div>
+            <p class="help" id="zoom-help">Each dot covers 8, 4 or 2 cells of the Game of Life.</p>
           </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Cells per dot</legend>
-            <div class="segments">
-              <label><input type="radio" name="zoom" value="8" /><span>8, like Golly</span></label>
-              <label><input type="radio" name="zoom" value="4" /><span>4</span></label>
-              <label><input type="radio" name="zoom" value="2" /><span>2</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="choice">
-            <legend class="label">Pixels per dot in the file</legend>
-            <div class="segments">
-              <label><input type="radio" name="scale" value="1" /><span>1</span></label>
-              <label><input type="radio" name="scale" value="2" /><span>2</span></label>
-              <label><input type="radio" name="scale" value="3" /><span>3</span></label>
-            </div>
-          </fieldset>
-          <div class="slider">
-            <label class="label" for="tape">Tape length</label>
-            <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
-          </div>
-          <label class="check"
-            ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
-          >
         </section>
       </form>
     </main>

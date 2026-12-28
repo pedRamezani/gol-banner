@@ -6,6 +6,7 @@ import {
   rgbToHsv,
   type Hsv,
 } from '../render/color';
+import { byId } from './dom';
 import { createIcon } from './icons';
 
 const SWATCHES: readonly (readonly [name: string, color: string])[] = [
@@ -235,7 +236,10 @@ export class ColorPicker {
     this.#showError('');
   }
 
-  /** Below the button if it fits, else beside it, else above, so the banner stays in view. */
+  /**
+   * Below the button if it fits, else beside it, else above. Where that would cover the banner,
+   * which stays at the top of the window, the panel sits at the bottom instead.
+   */
   #positionPanel(): void {
     if (!this.#panel.matches(':popover-open')) return;
     const anchor = this.#trigger.getBoundingClientRect();
@@ -253,6 +257,8 @@ export class ColorPicker {
         top = anchor.top - offsetHeight - PANEL_GAP;
       }
     }
+    const banner = byId('stage', HTMLElement).getBoundingClientRect();
+    if (top < banner.bottom) top = clientHeight - offsetHeight - PANEL_GAP;
     top = Math.max(PANEL_GAP, top);
     left = Math.max(PANEL_GAP, left);
     this.#panel.style.insetBlockStart = `${String(top)}px`;
