@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  backdrop,
   contrastRatio,
   describeContrast,
   hsvToHex,
@@ -25,6 +26,7 @@ function decodeGif(data: Uint8Array): {
   height: number;
   frames: Uint8Array[];
   delays: number[];
+  controls: number[];
 } {
   const u8 = (i: number): number => data[i] ?? 0;
   const width = u8(6) | (u8(7) << 8);
@@ -32,6 +34,8 @@ function decodeGif(data: Uint8Array): {
   let at = 13 + 3 * 2 ** ((u8(10) & 7) + 1);
   const frames: Uint8Array[] = [];
   const delays: number[] = [];
+  /** Transparency in the lowest bit, the disposal method above bit 1. */
+  const controls: number[] = [];
   const blocks = (): number[] => {
     const out: number[] = [];
     for (let size = u8(at++); size > 0; size = u8(at++)) {
@@ -42,11 +46,13 @@ function decodeGif(data: Uint8Array): {
   };
   for (;;) {
     const marker = u8(at++);
-    if (marker === 0x3b) return { width, height, frames, delays };
+    if (marker === 0x3b) return { width, height, frames, delays, controls };
     if (marker === 0x21) {
       const label = u8(at++);
-      const [, low = 0, high = 0] = blocks();
-      if (label === 0xf9) delays.push(low | (high << 8));
+      const [control = 0, low = 0, high = 0] = blocks();
+      if (label !== 0xf9) continue;
+      delays.push(low | (high << 8));
+      controls.push(control);
       continue;
     }
     if (marker !== 0x2c) throw new Error(`Unexpected byte ${String(marker)}`);
@@ -110,6 +116,16 @@ describe('encodeGif', () => {
     expect([decoded.width, decoded.height]).toEqual([width, height]);
     expect(decoded.frames).toEqual(frames.map((frame) => frame.dots));
     expect(decoded.delays).toEqual([4, 4]);
+  });
+
+  it('wipes each frame before the next one only when the background is transparent', () => {
+    const color = { r: 1, g: 2, b: 3 };
+    const options = { width: 1, height: 1, background: color, foreground: color, delay: 4 };
+    const frame = { width: 1, height: 1, dots: Uint8Array.of(1) };
+    const controls = (transparent: boolean): number[] =>
+      decodeGif(encodeGif([frame, frame], { ...options, transparent })).controls;
+    expect(controls(false)).toEqual([0, 0]);
+    expect(controls(true)).toEqual([0b1001, 0b1001]);
   });
 
   it('survives every small length, where the code size changes at the end', () => {
@@ -183,6 +199,14 @@ describe('settings in the URL', () => {
     expect(decodeSettings(`#${encodeSettings(settings)}`)).toEqual(settings);
   });
 
+  it('knows a banner without a background, but no cells without a colour', () => {
+    const palette = { cells: '#ffffff', background: null };
+    const link = encodeSettings({ ...DEFAULTS, palette });
+    expect(link).toContain('paper=none');
+    expect(decodeSettings(link).palette).toEqual(palette);
+    expect(decodeSettings('#cells=none').palette).toEqual(DEFAULTS.palette);
+  });
+
   it('ignores nonsense', () => {
     const broken = '#type=x&gap=-4&tape=9999&zoom=7&cells=zz&pixels=9999.1';
     expect(decodeSettings(broken)).toEqual({ ...DEFAULTS, tapeColumns: 160 });
@@ -222,6 +246,14 @@ describe('colours', () => {
     expect(warning('#ffffff', '#ffffff')).toContain('same colour');
     expect(warning('#f7f6f0', '#ffffff')).toContain('little contrast');
     expect(warning('#ffffff', '#f7f6f0')).toBe(warning('#f7f6f0', '#ffffff'));
+  });
+
+  it('leaves cells without a background alone, and picks one they show on', () => {
+    for (const cells of ['#ffffff', '#f5d327', '#333333', '#000000']) {
+      expect(describeContrast({ cells, background: null })).toBe('');
+      expect(contrastRatio(cells, backdrop(cells))).toBeGreaterThan(3);
+    }
+    expect(backdrop('#333333')).toBe('#ffffff');
   });
 
   it('tells an unfinished hex value from one that can never be valid', () => {

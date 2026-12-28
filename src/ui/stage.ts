@@ -1,4 +1,4 @@
-import { parseHexColor, type Palette } from '../render/color';
+import { backdrop, parseHexColor, type Palette } from '../render/color';
 import { cropRect, rasterize, type Crop, type Rect } from '../render/raster';
 import { byId, context2d, radios } from './dom';
 import type { Run } from './simulation';
@@ -73,7 +73,11 @@ export class Stage {
 
   setView(view: View): void {
     this.#view = view;
-    this.#element.style.setProperty('--banner-paper', view.palette.background);
+    const { cells, background } = view.palette;
+    if (background !== null) this.#element.style.setProperty('--banner-paper', background);
+    else this.#element.style.removeProperty('--banner-paper');
+    this.#element.classList.toggle('no-paper', background === null);
+    this.#element.classList.toggle('dark', background === null && backdrop(cells) === '#000000');
     this.draw();
   }
 
@@ -95,9 +99,12 @@ export class Stage {
     }
     const image = this.#pictureContext.createImageData(raster.width, raster.height);
     const on = parseHexColor(palette.cells);
-    const off = parseHexColor(palette.background);
+    // Without a background, dots that are off keep the transparent black they start with.
+    const off = palette.background === null ? null : parseHexColor(palette.background);
     for (let i = 0; i < raster.dots.length; i++) {
-      const { r, g, b } = raster.dots[i] === 1 ? on : off;
+      const color = raster.dots[i] === 1 ? on : off;
+      if (!color) continue;
+      const { r, g, b } = color;
       image.data[i * 4] = r;
       image.data[i * 4 + 1] = g;
       image.data[i * 4 + 2] = b;
@@ -111,6 +118,7 @@ export class Stage {
   /** Copy the picture to the page, every dot a square of whole pixels. */
   #paint(): void {
     const { width, height } = this.#canvas;
+    this.#context.clearRect(0, 0, width, height);
     this.#context.imageSmoothingEnabled = false;
     this.#context.drawImage(this.picture, 0, 0, width, height);
     this.#drawLoupe();
@@ -234,8 +242,11 @@ export class Stage {
     const top = Math.round((rect.y + focus.y * rect.height - span / 2) * cell) / cell;
     const context = this.#loupeContext;
     const { palette } = this.#view;
-    context.fillStyle = palette.background;
-    context.fillRect(0, 0, pixels, pixels);
+    context.clearRect(0, 0, pixels, pixels);
+    if (palette.background !== null) {
+      context.fillStyle = palette.background;
+      context.fillRect(0, 0, pixels, pixels);
+    }
     context.fillStyle = palette.cells;
     for (const index of this.#cells) {
       const cx = (index % run.field.width) - left;

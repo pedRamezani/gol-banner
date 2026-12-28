@@ -35,6 +35,18 @@ export function cropRect(field: FieldInfo, crop: Crop): Rect {
   return { x: 0, y: top, width, height: bottom - top };
 }
 
+/** The size of an exported picture, in pixels. */
+export function pictureSize(
+  field: FieldInfo,
+  view: { readonly crop: Crop; readonly cellsPerDot: number; readonly scale: number },
+): { width: number; height: number } {
+  const rect = cropRect(field, view.crop);
+  return {
+    width: Math.ceil(rect.width / view.cellsPerDot) * view.scale,
+    height: Math.ceil(rect.height / view.cellsPerDot) * view.scale,
+  };
+}
+
 /** Zoom out the way Golly does: a dot is drawn if anything under it is alive. */
 export function rasterize(
   cells: Uint32Array,

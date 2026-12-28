@@ -6,7 +6,7 @@
     <title>GoL Banner: a Game of Life ticker for your own words</title>
     <meta
       name="description"
-      content="Type a message and get a working Game of Life machine that prints it, as a GIF, a PNG or a pattern for Golly."
+      content="Type a message and get a working Game of Life machine that prints it, as a GIF, a video, a PNG or a pattern for Golly."
     />
     <meta name="theme-color" content="#d8b56d" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -135,9 +135,21 @@
               class="button primary"
               id="save-gif"
               data-icon="download"
+              aria-describedby="export-size"
               disabled
             >
               Download GIF
+            </button>
+            <button
+              type="button"
+              class="button"
+              id="save-video"
+              data-icon="movie"
+              aria-describedby="export-size"
+              disabled
+              hidden
+            >
+              Video
             </button>
             <button type="button" class="button" id="save-png" data-icon="image" disabled>
               PNG
@@ -145,7 +157,11 @@
             <button type="button" class="button" id="save-rle" data-icon="grid" disabled>
               RLE for Golly
             </button>
+            <button type="button" class="button" id="copy-rle" data-icon="copy" disabled>
+              Copy RLE
+            </button>
           </div>
+          <p class="help" id="export-size"></p>
           <p class="help" id="export-status" role="status"></p>
           <div class="colors">
             <div class="color" id="cells"></div>

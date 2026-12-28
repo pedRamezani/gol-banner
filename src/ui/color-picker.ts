@@ -43,12 +43,20 @@ export class ColorPicker {
   readonly #hex = document.createElement('input');
   readonly #help = document.createElement('p');
   readonly #swatches = new Map<string, HTMLButtonElement>();
+  readonly #none = document.createElement('button');
   readonly #onPick: (color: string) => void;
   /** Kept beside the hex value, which forgets the hue of greys. */
   #hsv: Hsv = { h: 0, s: 0, v: 0 };
-  #value = '#000000';
+  /** Null stands for no colour at all. */
+  #value: string | null = '#000000';
 
-  constructor(host: HTMLElement, label: string, onPick: (color: string) => void) {
+  /** With `onNone`, the panel also offers to have no colour. */
+  constructor(
+    host: HTMLElement,
+    label: string,
+    onPick: (color: string) => void,
+    onNone?: (color: null) => void,
+  ) {
     this.#onPick = onPick;
     const id = `color-panel-${String(++count)}`;
 
@@ -71,6 +79,7 @@ export class ColorPicker {
       this.#buildHex(id),
       this.#help,
     );
+    if (onNone) this.#panel.prepend(this.#buildNone(onNone));
     this.#panel.addEventListener('toggle', () => {
       this.#positionPanel();
     });
@@ -82,11 +91,11 @@ export class ColorPicker {
     host.append(this.#trigger, this.#panel);
   }
 
-  setValue(value: string): void {
+  setValue(value: string | null): void {
     if (value !== this.#value) {
       this.#value = value;
       // Only recompute when the change came from outside this shade.
-      if (hsvToHex(this.#hsv) !== value) {
+      if (value !== null && hsvToHex(this.#hsv) !== value) {
         const hsv = rgbToHsv(parseHexColor(value));
         this.#hsv = hsv.s === 0 ? { ...hsv, h: this.#hsv.h } : hsv;
       }
@@ -102,6 +111,17 @@ export class ColorPicker {
   #pickHsv(patch: Partial<Hsv>): void {
     this.#hsv = { ...this.#hsv, ...patch };
     this.#pick(hsvToHex(this.#hsv));
+  }
+
+  #buildNone(onNone: (color: null) => void): HTMLElement {
+    this.#none.type = 'button';
+    this.#none.className = 'button no-color';
+    this.#none.append(createIcon('check'), 'None, transparent');
+    this.#none.addEventListener('click', () => {
+      this.setValue(null);
+      onNone(null);
+    });
+    return this.#none;
   }
 
   #buildSwatches(): HTMLElement {
@@ -204,6 +224,11 @@ export class ColorPicker {
   }
 
   #commitHex(): void {
+    // Without a colour the field is empty, and may stay so.
+    if (this.#value === null && this.#hex.value.trim() === '') {
+      this.#showError('');
+      return;
+    }
     const color = normalizeHex(this.#hex.value);
     if (color && color !== this.#value) this.#pick(color);
     else this.#showError(color ? '' : HEX_ERROR);
@@ -220,9 +245,11 @@ export class ColorPicker {
   #render(): void {
     const { h, s, v } = this.#hsv;
     for (const element of [this.#trigger, this.#panel]) {
-      element.style.setProperty('--picked', this.#value);
+      element.style.setProperty('--picked', this.#value ?? hsvToHex(this.#hsv));
       element.style.setProperty('--hue', hsvToHex({ h, s: 1, v: 1 }));
     }
+    this.#trigger.classList.toggle('none', this.#value === null);
+    this.#none.ariaPressed = String(this.#value === null);
     for (const [color, button] of this.#swatches) {
       button.ariaPressed = String(color === this.#value);
     }
@@ -231,7 +258,8 @@ export class ColorPicker {
     this.#area.ariaValueNow = String(Math.round(s * 100));
     this.#area.ariaValueText = `Saturation ${percent(s)}, brightness ${percent(v)}`;
     this.#hue.value = String(Math.round(h));
-    if (normalizeHex(this.#hex.value) !== this.#value) this.#hex.value = this.#value;
+    if (this.#value === null) this.#hex.value = '';
+    else if (normalizeHex(this.#hex.value) !== this.#value) this.#hex.value = this.#value;
     this.#showError('');
   }
 

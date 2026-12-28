@@ -1,8 +1,16 @@
-import { parseHexColor } from '../render/color';
-import { encodeGif } from '../render/gif';
-import { cropRect, enlarge, rasterize, type FieldInfo, type Raster } from '../render/raster';
+import { backdrop, parseHexColor } from '../render/color';
+import { encodeGif, type GifOptions } from '../render/gif';
+import {
+  cropRect,
+  enlarge,
+  pictureSize,
+  rasterize,
+  type FieldInfo,
+  type Raster,
+} from '../render/raster';
+import { encodeVideo, type Video } from '../render/video';
 import { buildTicker } from '../ticker/build';
-import type { FromWorker, GifRequest, ToWorker } from './protocol';
+import type { DrawRequest, FromWorker, ToWorker } from './protocol';
 
 /** How long to simulate before looking for newer messages. */
 const SLICE_MS = 30;
@@ -16,11 +24,18 @@ const scope = globalThis as unknown as WorkerScope;
 let current = 0;
 let field: FieldInfo | null = null;
 let frames: Uint32Array[] = [];
+let videoJob = new AbortController();
 
 scope.addEventListener('message', ({ data }) => {
   if (data.type === 'run') {
     void simulate(data).catch(() => {
       scope.postMessage({ type: 'failed', run: data.run, task: 'run' });
+    });
+    return;
+  }
+  if (data.type === 'video') {
+    void sendVideo(data.run, data.request).catch(() => {
+      scope.postMessage({ type: 'failed', run: data.run, task: 'video' });
     });
     return;
   }
@@ -36,6 +51,7 @@ scope.addEventListener('message', ({ data }) => {
 async function simulate(message: Extract<ToWorker, { type: 'run' }>): Promise<void> {
   const { run, plan } = message;
   current = run;
+  videoJob.abort();
   frames = [];
   const ticker = buildTicker(message.ticker);
   field = { width: ticker.field.width, height: ticker.field.height, tape: ticker.tape };
@@ -62,22 +78,56 @@ function isStale(run: number): boolean {
   return run !== current;
 }
 
+async function sendVideo(run: number, request: DrawRequest): Promise<void> {
+  if (run !== current || field === null) throw new Error('That run is gone');
+  videoJob = new AbortController();
+  const video = await drawVideo(run, field, frames, request, videoJob.signal);
+  scope.postMessage({ type: 'video', run, video }, [video.data.buffer]);
+}
+
+/** What GIF and video have in common. */
+function drawing(
+  info: FieldInfo,
+  { crop, cellsPerDot, scale, palette, delay }: DrawRequest,
+): Omit<GifOptions, 'transparent'> & { draw: (cells: Uint32Array) => Raster } {
+  const rect = cropRect(info, crop);
+  return {
+    ...pictureSize(info, { crop, cellsPerDot, scale }),
+    foreground: parseHexColor(palette.cells),
+    background: parseHexColor(palette.background ?? backdrop(palette.cells)),
+    delay,
+    draw: (cells: Uint32Array): Raster =>
+      enlarge(rasterize(cells, info.width, rect, cellsPerDot), scale),
+  };
+}
+
 function drawGif(
   info: FieldInfo,
   source: readonly Uint32Array[],
-  request: GifRequest,
+  request: DrawRequest,
 ): Uint8Array<ArrayBuffer> {
-  const rect = cropRect(info, request.crop);
-  const draw = (cells: Uint32Array): Raster =>
-    enlarge(rasterize(cells, info.width, rect, request.cellsPerDot), request.scale);
+  const { draw, ...options } = drawing(info, request);
   function* rasters(): Generator<Raster> {
     for (const cells of source) yield draw(cells);
   }
-  return encodeGif(rasters(), {
-    width: Math.ceil(rect.width / request.cellsPerDot) * request.scale,
-    height: Math.ceil(rect.height / request.cellsPerDot) * request.scale,
-    background: parseHexColor(request.palette.background),
-    foreground: parseHexColor(request.palette.cells),
-    delay: request.delay,
+  return encodeGif(rasters(), { ...options, transparent: request.palette.background === null });
+}
+
+function drawVideo(
+  run: number,
+  info: FieldInfo,
+  source: readonly Uint32Array[],
+  request: DrawRequest,
+  signal: AbortSignal,
+): Promise<Video> {
+  const { draw, ...options } = drawing(info, request);
+  return encodeVideo({
+    ...options,
+    frames: source.length,
+    draw: (frame) => draw(source[frame] as Uint32Array),
+    onProgress: (done) => {
+      scope.postMessage({ type: 'progress', run, share: done / source.length });
+    },
+    signal,
   });
 }

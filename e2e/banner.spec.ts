@@ -36,6 +36,13 @@ test.beforeEach(({ page }) => {
 });
 
 test('prints a message and saves it as GIF, PNG and RLE', async ({ page }) => {
+  // The real clipboard belongs to whoever runs the tests.
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = (text) => {
+      document.documentElement.dataset.copied = text;
+      return Promise.resolve();
+    };
+  });
   await page.goto('/');
   await ready(page);
   await page.getByLabel('Message', { exact: true }).fill('Hi Bob');
@@ -55,7 +62,73 @@ test('prints a message and saves it as GIF, PNG and RLE', async ({ page }) => {
   const png = await save('PNG');
   expect((await contents(png)).subarray(1, 4).toString()).toBe('PNG');
   const rle = await save('RLE for Golly');
-  expect((await contents(rle)).toString()).toContain('rule = B3/S23');
+  const pattern = (await contents(rle)).toString();
+  expect(pattern).toContain('rule = B3/S23');
+  await page.getByRole('button', { name: 'Copy RLE' }).click();
+  await expect(page.locator('#copy-rle')).toHaveText('Copied');
+  await expect(page.locator('html')).toHaveAttribute('data-copied', pattern);
+  await expect(page.locator('#copy-rle')).toHaveText('Copy RLE');
+});
+
+test('saves a video of the size and duration it announces', async ({ page }) => {
+  // One pixel per dot gives an odd size, which videos round up.
+  await page.goto('/#text=Hi&crop=machine&scale=1');
+  await ready(page);
+  const size = await page.locator('#export-size').innerText();
+  const [width = 0, height = 0, seconds = 0] = Array.from(size.matchAll(/[\d.]+/g), Number);
+  const button = page.locator('#save-video');
+  const possible = await page.evaluate(() => 'VideoEncoder' in window);
+  test.skip(!possible, 'This browser cannot encode videos');
+  await expect(button).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  await expect(page.locator('#export-status')).toContainText(/Saved hi\.(mp4|webm)/);
+  await expect(button).toHaveText('Video');
+  const type = download.suggestedFilename().endsWith('mp4') ? 'mp4' : 'webm';
+  const url = `data:video/${type};base64,${(await contents(download)).toString('base64')}`;
+  const video = await page.evaluate(async (src) => {
+    const element = document.createElement('video');
+    element.src = src;
+    await new Promise((resolve, reject) => {
+      element.onloadeddata = resolve;
+      element.onerror = reject;
+    });
+    return [element.videoWidth, element.videoHeight, element.duration];
+  }, url);
+  expect(video[0]).toBe(width + (width % 2));
+  expect(video[1]).toBe(height + (height % 2));
+  expect(video[2]).toBeCloseTo(seconds, 1);
+});
+
+test('leaves the background out and says what the files look like', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const size = page.locator('#export-size');
+  const before = await size.innerText();
+  await page.getByRole('radio', { name: '3', exact: true }).check();
+  await expect(size).not.toHaveText(before);
+
+  await page.getByRole('button', { name: 'Background', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Background colour' });
+  const none = panel.getByRole('button', { name: 'None' });
+  await none.click();
+  await expect(none).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/paper=none/);
+  await expect(size).toContainText('Videos get a white background');
+  await expect(page.getByRole('button', { name: 'Swap' })).toBeDisabled();
+  // An empty hex field is right while there is no colour.
+  await panel.getByLabel('Hex').focus();
+  await panel.getByLabel('Hex').blur();
+  await expect(panel.getByText('Use three or six digits')).toBeHidden();
+  const opacity = await page.locator('#banner').evaluate((banner) => {
+    const context = (banner as HTMLCanvasElement).getContext('2d');
+    // Only the opacity: Brave adds noise to the colours that pages read back.
+    return context?.getImageData(0, 0, 1, 1).data[3];
+  });
+  expect(opacity).toBe(0);
+
+  await panel.getByRole('button', { name: 'Navy' }).click();
+  await expect(size).not.toContainText('Videos');
+  await expect(page.getByRole('button', { name: 'Swap' })).toBeEnabled();
 });
 
 test('edits pixels, undoes the edit, and shares it by link', async ({ page, context }) => {
@@ -269,7 +342,8 @@ test('copes with an empty message and the longest one', async ({ page }) => {
   await expect(page.locator('#text-help')).toContainText('Type something');
   await expect(page.locator('#export-status')).toContainText('Nothing to download');
   await expect(page.locator('#readout')).toContainText('Generation');
-  for (const id of ['#save-gif', '#save-png', '#save-rle']) {
+  await expect(page.locator('#export-size')).toBeEmpty();
+  for (const id of ['#save-gif', '#save-video', '#save-png', '#save-rle', '#copy-rle']) {
     await expect(page.locator(id)).toBeDisabled();
   }
   await page.reload();

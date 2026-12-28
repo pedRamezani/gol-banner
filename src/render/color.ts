@@ -7,7 +7,8 @@ export interface Rgb {
 export interface Palette {
   /** `#rrggbb` */
   readonly cells: string;
-  readonly background: string;
+  /** `#rrggbb`, or null for none: a transparent picture. */
+  readonly background: string | null;
 }
 
 /** What WCAG 2 asks of graphics (success criterion 1.4.11). */
@@ -39,8 +40,17 @@ function luminance(color: string): number {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
-/** Why a banner in these colours is blank or hard to see, or nothing if it is fine. */
+/** What to put behind the cells where nothing can be transparent: white, unless they are light. */
+export function backdrop(cells: string): string {
+  return contrastRatio(cells, '#ffffff') >= MIN_CONTRAST ? '#ffffff' : '#000000';
+}
+
+/**
+ * Why a banner in these colours is blank or hard to see, or nothing if it is fine. Without a
+ * background that depends on the page the banner ends up on.
+ */
 export function describeContrast({ cells, background }: Palette): string {
+  if (background === null) return '';
   if (cells === background) {
     return 'Cells and background are the same colour, so the banner looks blank.';
   }
