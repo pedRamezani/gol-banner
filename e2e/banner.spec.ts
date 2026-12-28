@@ -115,6 +115,18 @@ test('keeps the board still during a stroke and fills every square on the way', 
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
+test('does not move the board when the first stone changes the text above it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/');
+  await ready(page);
+  const box = await boardBox(page);
+  await page.mouse.move(box.x + 4, box.y + 4);
+  await page.mouse.down();
+  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  expect((await boardBox(page)).y).toBe(box.y);
+  await page.mouse.up();
+});
+
 test('pauses and seeks', async ({ page }) => {
   await page.goto('/');
   await ready(page);

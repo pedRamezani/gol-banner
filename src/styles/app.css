@@ -212,6 +212,12 @@ input[type='range'] {
 #board:focus-visible {
   outline-offset: -2px;
 }
+/* Room for both lines, so the board does not move when the first stone changes this text. */
+@media (max-width: 28rem) {
+  #text-help {
+    min-block-size: 2lh;
+  }
+}
 .for-touch {
   display: none;
 }
