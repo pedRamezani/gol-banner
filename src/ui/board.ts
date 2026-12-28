@@ -24,7 +24,6 @@ export class Board {
   #placing: boolean | null = null;
   /** Where the pointer was last seen in this stroke, which can be off the board. */
   #last: Point = this.#cursor;
-
   /** What to show once the stroke ends. A resize during it would move the squares. */
   #pending: Bitmap | null = null;
 
