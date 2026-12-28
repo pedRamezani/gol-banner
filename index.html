@@ -28,7 +28,7 @@
           height="130"
           tabindex="0"
           role="img"
-          aria-label="The animated banner. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
+          aria-label="The animated banner. Press Space to play or pause it, and comma or full stop to go back or forward one generation. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
         ></canvas>
         <canvas id="loupe" class="loupe" aria-hidden="true" hidden></canvas>
         <noscript
@@ -71,6 +71,17 @@
           <input type="number" id="jump-to" inputmode="numeric" min="0" max="0" required />
           <button type="submit" class="button">Go</button>
         </form>
+        <div class="shortcuts help for-mouse">
+          <p id="shortcuts-title">Keys on the banner</p>
+          <ul aria-labelledby="shortcuts-title">
+            <li><kbd>Space</kbd> play or pause</li>
+            <li><kbd>Comma</kbd> <kbd>Full stop</kbd> back or on one generation</li>
+            <li><kbd>Arrows</kbd> move the magnifier</li>
+            <li><kbd>+</kbd> <kbd>−</kbd> zoom it</li>
+            <li><kbd>Enter</kbd> pin it</li>
+            <li><kbd>Esc</kbd> hide it</li>
+          </ul>
+        </div>
       </div>
 
       <div class="magnifier">

@@ -510,6 +510,32 @@ test('pins the magnifier by pointer and changes its zoom', async ({ page, isMobi
   await expect(loupe).toBeHidden();
 });
 
+test('plays, pauses and steps by keyboard while the banner has focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const readout = page.locator('#readout');
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await page.locator('#banner').focus();
+  const top = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Space');
+  await expect(play).toBeVisible();
+  const at = Number(await page.locator('#seek').inputValue());
+  await page.keyboard.press('.');
+  await expect(readout).toContainText(`Generation ${String(at + 1)} of`);
+  await page.keyboard.press(',');
+  await expect(readout).toContainText(`Generation ${String(at)} of`);
+  await page.keyboard.press('Space');
+  await expect(pause).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+
+  // Everywhere else, Space does what it always did.
+  await page.locator('#galaxies').press('Space');
+  await page.locator('#text').press('Space');
+  await expect(pause).toBeVisible();
+});
+
 test('works the magnifier by keyboard alone', async ({ page }) => {
   await page.goto('/');
   await ready(page);

@@ -29,6 +29,7 @@ const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
 const tape = byId('tape', HTMLInputElement);
 const galaxies = byId('galaxies', HTMLInputElement);
+const banner = byId('banner', HTMLCanvasElement);
 const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
 const jump = byId('jump', HTMLFormElement);
@@ -272,6 +273,12 @@ function syncPlay(): void {
   else setIcon(play, 'play', 'Play');
 }
 
+function togglePlay(): void {
+  player.playing = !player.playing;
+  syncPlay();
+  showPosition();
+}
+
 function pause(): void {
   player.playing = false;
   syncPlay();
@@ -367,10 +374,16 @@ byId('golly', HTMLButtonElement).addEventListener('click', () => {
   update({ drawing: GOLLY_ARTWORK, gap: 4 });
 });
 
-play.addEventListener('click', () => {
-  player.playing = !player.playing;
-  syncPlay();
-  showPosition();
+play.addEventListener('click', togglePlay);
+banner.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === ' ') {
+    // Also for a key held down, which would scroll the page.
+    event.preventDefault();
+    if (!event.repeat) togglePlay();
+  }
+  if (event.key === ',') stepBy(-1);
+  if (event.key === '.') stepBy(1);
 });
 // A drag covers many generations, so it goes from frame to frame, which needs no simulation.
 let dragging = false;
