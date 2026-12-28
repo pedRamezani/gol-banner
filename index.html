@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GoL Banner: a Game of Life ticker for your own words</title>
+    <meta
+      name="description"
+      content="Type a message and get a working Game of Life machine that prints it, as a GIF, a PNG or a pattern for Golly."
+    />
+    <meta name="theme-color" content="#d8b56d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1>GoL Banner</h1>
+      <p class="tagline">Your words, printed by a machine that runs on Conway’s Game of Life.</p>
+      <button type="button" class="button" id="copy-link">Copy link</button>
+    </header>
+
+    <main>
+      <section class="stage" id="stage" aria-label="Banner">
+        <canvas
+          id="banner"
+          width="400"
+          height="130"
+          tabindex="0"
+          role="img"
+          aria-label="The animated banner. Use the arrow keys to move a magnifier over it."
+        ></canvas>
+        <canvas id="loupe" class="loupe" aria-hidden="true" hidden></canvas>
+        <noscript
+          ><p>
+            GoL Banner simulates the Game of Life in your browser, so it needs JavaScript.
+          </p></noscript
+        >
+      </section>
+
+      <div class="transport">
+        <button type="button" class="button" id="play">Pause</button>
+        <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position in the loop" />
+        <output id="readout" class="readout" for="seek"></output>
+      </div>
+
+      <form class="desk" id="controls" autocomplete="off">
+        <section class="message" aria-label="What it prints">
+          <label class="label" for="text">Message</label>
+          <input
+            type="text"
+            id="text"
+            name="text"
+            class="text-input"
+            maxlength="32"
+            spellcheck="false"
+            aria-describedby="text-help"
+          />
+          <p class="help" id="text-help"></p>
+
+          <div class="message-options">
+            <fieldset class="choice">
+              <legend class="label">Lettering</legend>
+              <div class="segments">
+                <label><input type="radio" name="lettering" value="tall" /><span>Tall</span></label>
+                <label><input type="radio" name="lettering" value="bold" /><span>Bold</span></label>
+                <label
+                  ><input type="radio" name="lettering" value="light" /><span>Light</span></label
+                >
+              </div>
+            </fieldset>
+            <div class="slider">
+              <label class="label" for="gap">Space between repeats</label>
+              <input type="range" id="gap" name="gap" min="2" max="24" />
+            </div>
+          </div>
+
+          <div class="board-head">
+            <h2 class="label" id="board-title">Pixels</h2>
+            <div class="board-actions">
+              <button type="button" class="text-button" id="undo" disabled>Undo</button>
+              <button type="button" class="text-button" id="reset" disabled>
+                Back to lettering
+              </button>
+              <button type="button" class="text-button" id="golly">Load Golly’s banner</button>
+            </div>
+          </div>
+          <div class="board-scroller" id="board-scroller">
+            <canvas
+              id="board"
+              tabindex="0"
+              role="application"
+              aria-labelledby="board-title"
+              aria-describedby="board-help"
+            ></canvas>
+          </div>
+          <p class="help" id="board-help">
+            Click or drag to place stones. Every stone becomes one spaceship on the tape.
+          </p>
+          <p class="visually-hidden" id="board-status" role="status"></p>
+        </section>
+
+        <section class="output" aria-label="Picture and downloads">
+          <div class="downloads">
+            <button type="button" class="button primary" id="save-gif" disabled>
+              Download GIF
+            </button>
+            <button type="button" class="button" id="save-png" disabled>PNG</button>
+            <button type="button" class="button" id="save-rle" disabled>RLE for Golly</button>
+          </div>
+          <p class="help" id="export-status" role="status"></p>
+
+          <fieldset class="choice">
+            <legend class="label">Show</legend>
+            <div class="segments">
+              <label><input type="radio" name="crop" value="trimmed" /><span>Trimmed</span></label>
+              <label
+                ><input type="radio" name="crop" value="machine" /><span>Whole machine</span></label
+              >
+              <label><input type="radio" name="crop" value="tape" /><span>Tape only</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="choice">
+            <legend class="label">Speed</legend>
+            <div class="segments">
+              <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
+              <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
+              <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="choice">
+            <legend class="label">Cells per dot</legend>
+            <div class="segments">
+              <label><input type="radio" name="zoom" value="8" /><span>8, like Golly</span></label>
+              <label><input type="radio" name="zoom" value="4" /><span>4</span></label>
+              <label><input type="radio" name="zoom" value="2" /><span>2</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="choice">
+            <legend class="label">Pixels per dot in the file</legend>
+            <div class="segments">
+              <label><input type="radio" name="scale" value="1" /><span>1</span></label>
+              <label><input type="radio" name="scale" value="2" /><span>2</span></label>
+              <label><input type="radio" name="scale" value="3" /><span>3</span></label>
+            </div>
+          </fieldset>
+          <div class="slider">
+            <label class="label" for="tape">Tape length</label>
+            <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
+          </div>
+          <div class="colors">
+            <label class="color"><input type="color" id="cells" /><span>Cells</span></label>
+            <label class="color"><input type="color" id="paper" /><span>Background</span></label>
+            <button type="button" class="text-button" id="swap">Swap</button>
+            <label class="check"
+              ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
+            >
+          </div>
+        </section>
+      </form>
+    </main>
+
+    <footer class="credits">
+      <p>
+        The machine is the ticker tape gun from
+        <a href="https://golly.sourceforge.io/">Golly</a>, built by Brice Due in 2005 and modified
+        by Dave Greene in 2006. Its memory loops come from Alan Hensel’s decimal counter of 1994.
+      </p>
+      <p>Conway’s group first worked Life out by hand, with stones on a Go board.</p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,97 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Download, type Page } from '@playwright/test';
+
+async function ready(page: Page): Promise<void> {
+  await expect(page.locator('#save-gif')).toBeEnabled({ timeout: 20_000 });
+  await expect(page.locator('#readout')).toContainText('Generation');
+}
+
+async function contents(download: Download): Promise<Buffer> {
+  return readFile(await download.path());
+}
+
+test.beforeEach(({ page }) => {
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+});
+
+test('prints a message and saves it as GIF, PNG and RLE', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hi Bob');
+  await expect(page.locator('#save-gif')).toBeDisabled();
+  await ready(page);
+
+  const save = async (name: string): Promise<Download> => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name }).click(),
+    ]);
+    return download;
+  };
+  const gif = await save('Download GIF');
+  expect(gif.suggestedFilename()).toBe('hi-bob.gif');
+  expect((await contents(gif)).subarray(0, 6).toString()).toBe('GIF89a');
+  const png = await save('PNG');
+  expect((await contents(png)).subarray(1, 4).toString()).toBe('PNG');
+  const rle = await save('RLE for Golly');
+  expect((await contents(rle)).toString()).toContain('rule = B3/S23');
+});
+
+test('edits pixels, undoes the edit, and shares it by link', async ({ page, context }) => {
+  await page.goto('/');
+  await ready(page);
+  const board = page.locator('#board');
+  await board.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  await expect(page).toHaveURL(/pixels=/);
+
+  const copy = await context.newPage();
+  await copy.goto(page.url());
+  await expect(copy.locator('#text-help')).toContainText('your own pixels');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page).not.toHaveURL(/pixels=/);
+});
+
+test('places one stone where the pointer is', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  const board = page.locator('#board');
+  const position = { x: 4, y: 4 };
+  await (isMobile ? board.tap({ position }) : board.click({ position }));
+  await expect(page).toHaveURL(/pixels=/);
+});
+
+test('pauses and seeks', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.locator('#seek').fill('0');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.locator('#readout')).toContainText('Generation 0 of');
+});
+
+test('copes with an empty message and the longest one', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  await message.fill('');
+  await expect(page.locator('#text-help')).toContainText('Type something');
+  await ready(page);
+  await message.fill('W'.repeat(32));
+  await ready(page);
+});
+
+test('never scrolls sideways', async ({ page }) => {
+  for (const width of [320, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `at ${String(width)} pixels`).toBeLessThanOrEqual(0);
+  }
+});

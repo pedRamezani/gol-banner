@@ -1,0 +1,54 @@
+:root {
+  /* Kaya, the yellow wood of a Go board; slate and shell, its stones. */
+  --color-paper: oklch(80% 0.095 82);
+  --color-paper-2: oklch(86% 0.08 84);
+  --color-paper-3: oklch(74% 0.095 80);
+  --color-ink: oklch(21% 0.014 255);
+  --color-ink-2: oklch(31% 0.018 250);
+  --color-muted: oklch(36% 0.035 70);
+  --color-rule: oklch(56% 0.075 76);
+  --color-accent: oklch(21% 0.014 255);
+  --color-accent-ink: oklch(97.5% 0.006 95);
+  --color-shell: oklch(97.5% 0.006 95);
+  --color-focus: oklch(38% 0.15 262);
+  --color-error: oklch(42% 0.17 27);
+
+  --font-body: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-body);
+
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-3xl: 96px;
+
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 2.074rem;
+
+  --control: 40px;
+  --loupe: 200px;
+  --stage: clamp(200px, 40dvh, 360px);
+  --container: 1440px;
+  --gutter: 40px;
+  --radius: 6px;
+  --radius-round: 999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+}
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+  }
+}
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --control: 44px;
+    --loupe: 160px;
+  }
+}

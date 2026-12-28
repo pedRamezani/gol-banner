@@ -1,0 +1,360 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: custom · idea: "Life was first played with stones on a Go board, so the editor is one" · vibe: "kaya wood, slate and shell, exact"
+ * paper: oklch(80% 0.095 82) · accent: oklch(21% 0.014 255) · display: Golos Text · body: Golos Text
+ * nav: a title bar with one action · signature: the pixel editor as a Go board, under the machine it drives · states: simulating, empty, error, full
+ * axes: mid/grotesk-heavy/neutral · posture: drenched, the board colour is the ground · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, downloads sat below the settings; moved them to the top of the right column */
+@import url('./tokens.css');
+@import url('./base.css');
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-sm) var(--gutter);
+}
+.bar h1 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.tagline {
+  flex: 1;
+  color: var(--color-muted);
+}
+
+/* The banner */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: var(--stage);
+  padding: var(--space-md) var(--gutter);
+  background: var(--banner-paper, var(--color-shell));
+  overflow: clip;
+}
+#banner {
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.loupe {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--loupe);
+  block-size: var(--loupe);
+  border-radius: var(--radius-round);
+  outline: 3px solid var(--color-ink);
+  box-shadow: 0 0 0 5px var(--color-shell);
+  pointer-events: none;
+}
+
+.transport {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) 19rem;
+  align-items: center;
+  gap: var(--space-md);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-sm) var(--gutter);
+}
+.readout {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The desk under it */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-sm) var(--gutter) var(--space-xl);
+}
+.message,
+.output {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.output {
+  gap: var(--space-md);
+}
+.output > .help {
+  margin-block-start: calc(-1 * var(--space-xs));
+}
+
+.label {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.help {
+  min-block-size: 1lh;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+.text-input {
+  inline-size: 100%;
+  margin-block: var(--space-2xs);
+  block-size: 52px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  background: var(--color-shell);
+  color: var(--color-ink);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.text-input:focus-visible {
+  outline-offset: -3px;
+}
+
+.message-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  margin-block: var(--space-sm) var(--space-lg);
+}
+.choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.segments {
+  display: flex;
+  margin-block-start: var(--space-2xs);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  overflow: clip;
+}
+.segments label {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-block-size: calc(var(--control) - 2px);
+  padding-inline: var(--space-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.segments label + label {
+  border-inline-start: 1px solid var(--color-muted);
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments label:has(:checked) {
+  background: var(--color-ink);
+  color: var(--color-shell);
+}
+.segments label:active {
+  background: var(--color-ink-2);
+  color: var(--color-shell);
+}
+.segments label:has(:focus-visible) {
+  outline: 2px solid var(--color-shell);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 4px var(--color-focus);
+}
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+input[type='range'] {
+  inline-size: 100%;
+  min-block-size: var(--control);
+  margin: 0;
+  accent-color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* The board */
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-lg);
+}
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+.board-scroller {
+  margin-block: var(--space-2xs);
+  overflow-x: auto;
+  background: var(--color-paper-2);
+}
+#board {
+  display: block;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+}
+#board:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Controls */
+.button {
+  min-block-size: var(--control);
+  padding: var(--space-2xs) var(--space-md);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.button.primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.text-button {
+  position: relative;
+  min-block-size: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.text-button::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-2xs)) calc(-1 * var(--space-xs));
+}
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--color-paper-2);
+  }
+  .button.primary:hover:not(:disabled) {
+    background: var(--color-ink-2);
+  }
+  .text-button:hover:not(:disabled) {
+    text-decoration-thickness: 2px;
+  }
+}
+.button:active:not(:disabled) {
+  background: var(--color-paper-3);
+}
+.button.primary:active:not(:disabled) {
+  background: var(--color-ink-2);
+}
+.text-button:active:not(:disabled) {
+  color: var(--color-ink-2);
+}
+:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.downloads .primary {
+  flex: 1 1 auto;
+}
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-lg);
+}
+.color,
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: var(--control);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.color input {
+  inline-size: 40px;
+  block-size: 32px;
+  padding: var(--space-3xs);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  background: var(--color-shell);
+  cursor: pointer;
+}
+.check input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--color-ink);
+  cursor: pointer;
+}
+
+.credits {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-lg) var(--gutter) var(--space-xl);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+@media (max-width: 60rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 40rem) {
+  .bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-md);
+  }
+  .tagline {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .stage {
+    block-size: 220px;
+  }
+  .transport {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  .readout {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+  .message-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  .segments label {
+    padding-inline: var(--space-xs);
+  }
+}

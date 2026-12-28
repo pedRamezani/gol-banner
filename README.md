@@ -1,0 +1,61 @@
+# GoL Banner
+
+Type a message and get a working Game of Life machine that prints it, like the ticker on the
+[Golly homepage](https://golly.sourceforge.io/). Export it as a GIF, a PNG, or an RLE pattern that
+runs in Golly.
+
+Nothing is faked: the banner is a real Life pattern, simulated in the browser.
+
+## How it works
+
+Each text row is one copy of the same machine. Gliders circulate in a diagonal loop, one slot per
+text column; a glider in a slot is a lit pixel. Every turn, a copier sends one copy round again and
+turns the other into a lightweight spaceship, which flies left along the tape until an eater absorbs
+it.
+
+- Columns are 46 generations, or 23 cells, apart. A message of N columns repeats every 46 × N
+  generations.
+- Moving the two ends of the loop 23 cells apart makes room for exactly 4 more columns, so loops
+  come in lengths of 21, 25, 29 and so on. `src/ticker/plan.ts` picks one that fits.
+- The tape starts full, so frame 0 is already in the loop and the GIF closes without a jump. The
+  tests check that every cell is back in place after one turn. The galaxies at the end are the one
+  exception: they have period 8, so their pose can jump when the GIF restarts.
+
+| Folder       | Contents                                                        |
+| ------------ | --------------------------------------------------------------- |
+| `src/life`   | Bit-packed Life simulation, RLE                                 |
+| `src/ticker` | Fonts, bitmaps, the machine parts and how they are assembled    |
+| `src/render` | Zoomed-out drawing, GIF encoder                                 |
+| `src/worker` | Simulation and GIF drawing, off the main thread                 |
+| `src/ui`     | Banner with magnifier, pixel board, player, settings in the URL |
+
+## Development
+
+Needs Node 20.19 or newer.
+
+```sh
+npm install
+npm run dev
+npm run lint && npm run typecheck && npm test
+npx playwright install chromium && npm run test:e2e
+```
+
+To run the browser tests in a Chromium browser you already have, set `BROWSER_PATH` to its
+executable and skip the install.
+
+## CI and deployment
+
+Every push and pull request runs formatting, lint, type check, unit tests and browser tests, then
+builds the site and keeps it as the `site` artifact.
+
+Deployment to GitHub Pages is ready but off. To turn it on, choose **GitHub Actions** as the source
+under Settings, Pages, then add the repository variable `DEPLOY_PAGES` with the value `true`. Pages
+needs a public repository or a paid GitHub plan, and the published site is public either way unless
+you are on Enterprise.
+
+## Credits
+
+The machine parts in `src/ticker/machine.ts` and the artwork in `src/ticker/golly.ts` are derived
+from `golly-ticker.rle`, which ships with Golly: GollyTicker-Take4 by Brice Due (2005), modified by
+Dave Greene (2006), with memory loops from Alan Hensel's Decimal Counter (1994). Golly is licensed
+under the GPL; check what that means for these two files before publishing the code.
