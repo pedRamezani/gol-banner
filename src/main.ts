@@ -10,7 +10,7 @@ import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
-import { FRAME_DELAY, Player } from './ui/player';
+import { Player } from './ui/player';
 import { decodeSettings, encodeSettings, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
@@ -57,7 +57,7 @@ const board = new Board(message(settings).bitmap, {
 const simulation = new Simulation({
   onProgress: (next) => {
     run = next;
-    player.setLength(next.frames.length, next.plan.frames);
+    player.setProgress(next.frames.length, next.plan);
     seek.max = String(next.plan.frames - 1);
     for (const button of saveButtons) button.disabled = next.frames.length < next.plan.frames;
     showFrame();
@@ -230,12 +230,13 @@ seek.addEventListener('input', () => {
 });
 
 saveGif?.addEventListener('click', () => {
+  if (!run) return;
   saveGif.disabled = true;
   exportStatus.textContent = 'Drawing the GIF';
   const { crop, cellsPerDot, scale, palette } = settings;
   const name = filename('gif');
   simulation
-    .gif({ crop, cellsPerDot, scale, palette, delay: FRAME_DELAY })
+    .gif({ crop, cellsPerDot, scale, palette, delay: run.plan.delay })
     .then((data) => {
       download(data, 'image/gif', name);
       exportStatus.textContent = `Saved ${name}, ${number.format(Math.ceil(data.length / 1024))} KB`;

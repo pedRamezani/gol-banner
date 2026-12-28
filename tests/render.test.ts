@@ -6,12 +6,18 @@ import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from '../src/
 import { randomBitmap, randomSource } from './random';
 
 /** Minimal GIF reader, written from the specification and not from the encoder. */
-function decodeGif(data: Uint8Array): { width: number; height: number; frames: Uint8Array[] } {
+function decodeGif(data: Uint8Array): {
+  width: number;
+  height: number;
+  frames: Uint8Array[];
+  delays: number[];
+} {
   const u8 = (i: number): number => data[i] ?? 0;
   const width = u8(6) | (u8(7) << 8);
   const height = u8(8) | (u8(9) << 8);
   let at = 13 + 3 * 2 ** ((u8(10) & 7) + 1);
   const frames: Uint8Array[] = [];
+  const delays: number[] = [];
   const blocks = (): number[] => {
     const out: number[] = [];
     for (let size = u8(at++); size > 0; size = u8(at++)) {
@@ -22,10 +28,11 @@ function decodeGif(data: Uint8Array): { width: number; height: number; frames: U
   };
   for (;;) {
     const marker = u8(at++);
-    if (marker === 0x3b) return { width, height, frames };
+    if (marker === 0x3b) return { width, height, frames, delays };
     if (marker === 0x21) {
-      at++;
-      blocks();
+      const label = u8(at++);
+      const [, low = 0, high = 0] = blocks();
+      if (label === 0xf9) delays.push(low | (high << 8));
       continue;
     }
     if (marker !== 0x2c) throw new Error(`Unexpected byte ${String(marker)}`);
@@ -88,6 +95,7 @@ describe('encodeGif', () => {
     const decoded = decodeGif(gif);
     expect([decoded.width, decoded.height]).toEqual([width, height]);
     expect(decoded.frames).toEqual(frames.map((frame) => frame.dots));
+    expect(decoded.delays).toEqual([4, 4]);
   });
 
   it('survives every small length, where the code size changes at the end', () => {

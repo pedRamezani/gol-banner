@@ -1,5 +1,7 @@
-/** Hundredths of a second per frame, on screen and in the GIF. */
-export const FRAME_DELAY = 4;
+import type { LoopPlan } from '../ticker/plan';
+
+/** How far playback may fall behind before it stops trying to catch up. */
+const MAX_LAG_MS = 100;
 
 /** Steps through frames that may still be arriving. */
 export class Player {
@@ -7,8 +9,8 @@ export class Player {
   frame = 0;
   readonly #onFrame: () => void;
   #available = 0;
-  #total = 1;
-  #last = 0;
+  #plan: LoopPlan | null = null;
+  #due = 0;
 
   constructor(playing: boolean, onFrame: () => void) {
     this.playing = playing;
@@ -16,9 +18,10 @@ export class Player {
     requestAnimationFrame(this.#tick);
   }
 
-  setLength(available: number, total: number): void {
+  /** Tell the player how much of a run has arrived. */
+  setProgress(available: number, plan: LoopPlan): void {
     this.#available = available;
-    this.#total = total;
+    this.#plan = plan;
     this.frame = Math.min(this.frame, available - 1);
   }
 
@@ -29,9 +32,11 @@ export class Player {
 
   readonly #tick = (now: number): void => {
     requestAnimationFrame(this.#tick);
-    if (!this.playing || now - this.#last < FRAME_DELAY * 10 - 2) return;
-    this.#last = now;
-    const next = (this.frame + 1) % this.#total;
+    if (!this.playing || !this.#plan || now < this.#due) return;
+    // Counting from when the frame was due keeps the average right on any screen.
+    const from = now - this.#due > MAX_LAG_MS ? now : this.#due;
+    this.#due = from + this.#plan.delay * 10;
+    const next = (this.frame + 1) % this.#plan.frames;
     if (next >= this.#available) return;
     this.frame = next;
     this.#onFrame();

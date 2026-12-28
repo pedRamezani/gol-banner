@@ -4,45 +4,81 @@ import { COLUMN_QUANTUM, PERIOD } from './machine';
 export const SPEEDS = ['slow', 'normal', 'fast'] as const;
 export type Speed = (typeof SPEEDS)[number];
 
-/** Generations we would like between two frames. */
-const TARGET_STEP: Readonly<Record<Speed, number>> = { slow: 12, normal: 24, fast: 46 };
+/** Generations we would like to play per hundredth of a second. */
+const TARGET_RATE: Readonly<Record<Speed, number>> = { slow: 3, normal: 6, fast: 11.5 };
+/**
+ * Hundredths of a second a frame may last. Many browsers slow GIF frames below 2
+ * down to 10, and frames above 8 look like a slide show.
+ */
+const DELAY = { min: 2, ideal: 4, max: 8 };
+/** Generations between two frames. Beyond two columns the ships are hard to follow. */
+const STEP = { min: 4, max: 2 * PERIOD };
+/** Column steps a loop may grow by to find even speeds. */
+const MAX_EXTRA = 4;
 
-export interface LoopPlan {
-  readonly columns: number;
+export interface Pace {
   /** Generations per frame. Divides the loop exactly, so the last frame meets the first. */
   readonly step: number;
+  /** Hundredths of a second per frame, on screen and in the GIF. */
+  readonly delay: number;
+}
+
+export interface LoopPlan extends Pace {
+  readonly columns: number;
   readonly frames: number;
 }
 
-/**
- * Choose a loop length and a frame step for a message.
- *
- * The step has to divide the loop. When it also shares a factor with the period of
- * the guns, those are caught in the same few poses in every frame and look frozen,
- * so up to two extra column steps are spent on finding a better pair.
- */
+/** Plan the loop for a message and how to play it. Only the playback depends on the speed. */
 export function planLoop(minimumColumns: number, speed: Speed): LoopPlan {
-  const target = TARGET_STEP[speed];
+  const columns = chooseColumns(minimumColumns);
+  const { step, delay } = choosePace(columns, speed);
+  return { columns, step, delay, frames: (columns * PERIOD) / step };
+}
+
+/**
+ * Choose a loop length that plays well at every speed.
+ *
+ * Some lengths have so few divisors that no step comes near the target rate, so a
+ * few extra column steps may be spent on finding a better one.
+ */
+function chooseColumns(minimumColumns: number): number {
   const shortest = loopLengthFor(minimumColumns);
-  let best: LoopPlan | undefined;
+  let best = shortest;
   let bestCost = Infinity;
-  for (let extra = 0; extra <= 2; extra++) {
+  for (let extra = 0; extra <= MAX_EXTRA; extra++) {
     const columns = shortest + extra * COLUMN_QUANTUM;
-    const loop = columns * PERIOD;
-    for (let step = 6; step <= 92; step++) {
-      if (loop % step !== 0) continue;
-      const poses = PERIOD / gcd(step, PERIOD);
-      const cost = Math.abs(Math.log(step / target)) + (poses <= 2 ? 1 : 0) + extra * 0.06;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = { columns, step, frames: loop / step };
-      }
+    const worst = Math.max(...SPEEDS.map((speed) => choosePace(columns, speed).cost));
+    const cost = worst + extra * 0.06;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = columns;
     }
   }
-  if (best === undefined) throw new Error('Every loop is divisible by the period');
   return best;
 }
 
-function gcd(a: number, b: number): number {
-  return b === 0 ? a : gcd(b, a % b);
+/**
+ * Choose the frame step and delay that come closest to the target rate.
+ *
+ * The step has to divide the loop. When it is a multiple of half the period of the
+ * guns, those are caught in the same one or two poses in every frame and look
+ * frozen, so such steps are never used.
+ */
+function choosePace(columns: number, speed: Speed): Pace & { readonly cost: number } {
+  const loop = columns * PERIOD;
+  let best: Pace | undefined;
+  let bestCost = Infinity;
+  for (let step = STEP.min; step <= STEP.max; step++) {
+    if (loop % step !== 0 || step % (PERIOD / 2) === 0) continue;
+    for (let delay = DELAY.min; delay <= DELAY.max; delay++) {
+      const unevenness = Math.abs(Math.log(step / delay / TARGET_RATE[speed]));
+      const cost = unevenness + 0.05 * Math.abs(Math.log(delay / DELAY.ideal));
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = { step, delay };
+      }
+    }
+  }
+  // Prime lengths beyond the longest step have nothing to offer.
+  return { ...(best ?? { step: 2, delay: DELAY.min }), cost: bestCost };
 }

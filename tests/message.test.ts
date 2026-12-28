@@ -76,6 +76,37 @@ describe('planLoop', () => {
       }
     }
   });
+
+  it('keeps the loop the same at every speed', () => {
+    for (let columns = 1; columns <= 354; columns++) {
+      const lengths = SPEEDS.map((speed) => planLoop(columns, speed).columns);
+      expect(new Set(lengths).size, `for ${String(columns)} columns`).toBe(1);
+    }
+  });
+
+  it('plays every message at about the same speed', () => {
+    const targets = { slow: 300, normal: 600, fast: 1150 };
+    for (const speed of SPEEDS) {
+      // 279 columns are the widest text, 32 times W, with the widest spacing.
+      for (let columns = 1; columns <= 279; columns++) {
+        const { step, delay } = planLoop(columns, speed);
+        const rate = (step / delay) * 100;
+        const drift = Math.abs(rate / targets[speed] - 1);
+        expect(drift, `${speed} at ${String(columns)} columns`).toBeLessThan(0.14);
+      }
+    }
+  });
+
+  it('never uses delays browsers slow down, or steps that freeze the guns', () => {
+    for (const speed of SPEEDS) {
+      for (let columns = 1; columns <= 354; columns++) {
+        const { step, delay } = planLoop(columns, speed);
+        expect(Number.isInteger(delay)).toBe(true);
+        expect(delay).toBeGreaterThanOrEqual(2);
+        expect(step % (PERIOD / 2)).not.toBe(0);
+      }
+    }
+  });
 });
 
 describe('RLE', () => {

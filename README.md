@@ -16,7 +16,8 @@ it.
 - Columns are 46 generations, or 23 cells, apart. A message of N columns repeats every 46 × N
   generations.
 - Moving the two ends of the loop 23 cells apart makes room for exactly 4 more columns, so loops
-  come in lengths of 21, 25, 29 and so on. `src/ticker/plan.ts` picks one that fits.
+  come in lengths of 21, 25, 29 and so on. `src/ticker/plan.ts` picks one that fits and that has a
+  frame step close to every speed; the frame delay evens out the rest.
 - The tape starts full, so frame 0 is already in the loop and the GIF closes without a jump. The
   tests check that every cell is back in place after one turn. The galaxies at the end are the one
   exception: they have period 8, so their pose can jump when the GIF restarts.
