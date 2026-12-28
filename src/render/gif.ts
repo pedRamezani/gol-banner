@@ -6,6 +6,8 @@ export interface GifOptions {
   readonly height: number;
   readonly background: Rgb;
   readonly foreground: Rgb;
+  /** Leave the background out. Programs that cannot do that show its colour. */
+  readonly transparent?: boolean;
   /** Hundredths of a second each frame is shown. */
   readonly delay: number;
 }
@@ -19,6 +21,9 @@ const MAX_CODES = 4096;
 export function encodeGif(frames: Iterable<Raster>, options: GifOptions): Uint8Array<ArrayBuffer> {
   const out = new ByteWriter();
   const { width, height, background, foreground, delay } = options;
+  // Transparent dots cover nothing, so each frame has to be wiped (disposal method 2) before the
+  // next one is drawn.
+  const control = options.transparent ? (2 << 2) | 1 : 0;
   out.ascii('GIF89a');
   out.uint16(width);
   out.uint16(height);
@@ -32,9 +37,9 @@ export function encodeGif(frames: Iterable<Raster>, options: GifOptions): Uint8A
     if (frame.width !== width || frame.height !== height) {
       throw new RangeError('Every frame must match the size of the GIF');
     }
-    out.bytes(0x21, 0xf9, 4, 0);
+    out.bytes(0x21, 0xf9, 4, control);
     out.uint16(delay);
-    out.bytes(0, 0);
+    out.bytes(0, 0); // background dots are the transparent ones, if any
     out.bytes(0x2c, 0, 0, 0, 0);
     out.uint16(width);
     out.uint16(height);

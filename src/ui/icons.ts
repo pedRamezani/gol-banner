@@ -12,6 +12,7 @@ import download from '~icons/pixelarticons/download';
 import grid from '~icons/pixelarticons/grid-3x3';
 import image from '~icons/pixelarticons/image';
 import artwork from '~icons/pixelarticons/image-new';
+import movie from '~icons/pixelarticons/movie';
 import pause from '~icons/pixelarticons/pause';
 import play from '~icons/pixelarticons/play';
 import redo from '~icons/pixelarticons/redo';
@@ -33,6 +34,7 @@ const ICONS = {
   grid,
   image,
   left,
+  movie,
   pause,
   play,
   redo,

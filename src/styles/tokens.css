@@ -10,6 +10,11 @@
   --color-accent: oklch(21% 0.014 255);
   --color-accent-ink: oklch(97.5% 0.006 95);
   --color-shell: oklch(97.5% 0.006 95);
+  --color-check: oklch(93.5% 0.008 95);
+  --checks: repeating-conic-gradient(var(--color-check) 0 25%, var(--color-shell) 0 50%) 0 0 / 16px
+    16px;
+  --checks-dark: repeating-conic-gradient(var(--color-ink-2) 0 25%, var(--color-ink) 0 50%) 0 0 /
+    16px 16px;
   --color-shade: oklch(21% 0.014 255 / 45%);
   --color-focus: oklch(38% 0.15 262);
   --color-error: oklch(42% 0.17 27);

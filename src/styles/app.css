@@ -40,6 +40,13 @@
   background: var(--banner-paper, var(--color-shell));
   overflow: clip;
 }
+/* No background: the usual checks, dark under light cells. */
+.no-paper {
+  --banner-paper: var(--checks);
+}
+.no-paper.dark {
+  --banner-paper: var(--checks-dark);
+}
 #banner {
   /* The room kept free under the banner is not for itself, or focus would scroll to the top. */
   scroll-margin-block-start: calc(-1 * (var(--stage-compact) + var(--space-lg)));
@@ -53,6 +60,7 @@
   inline-size: min(var(--loupe), calc(var(--stage-shown, 100%) - 2 * var(--space-xs)));
   aspect-ratio: 1;
   border-radius: var(--radius-round);
+  background: var(--banner-paper);
   outline: 3px solid var(--color-ink);
   box-shadow: 0 0 0 5px var(--color-shell);
   pointer-events: none;
@@ -460,6 +468,14 @@ input[type='range'] {
 .downloads .primary {
   grid-column: 1 / -1;
 }
+/* Where the browser cannot make videos, PNG takes the place of both. */
+#save-video[hidden] + .button {
+  grid-column: 1 / -1;
+}
+/* Room for a warning, so the settings below stay in place when one appears. */
+#export-size {
+  min-block-size: 2lh;
+}
 .colors {
   display: flex;
   flex-wrap: wrap;
@@ -497,6 +513,25 @@ input[type='range'] {
   border: 1px solid var(--color-muted);
   border-radius: var(--radius-inner);
   background: var(--picked);
+}
+.color-trigger.none .color-chip {
+  background: var(--checks);
+}
+.no-color {
+  position: relative;
+  min-block-size: 36px;
+  border-color: var(--color-muted);
+  border-radius: var(--radius-inner);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.no-color .icon {
+  position: absolute;
+  inset-inline-start: var(--space-xs);
+  visibility: hidden;
+}
+.no-color[aria-pressed='true'] .icon {
+  visibility: visible;
 }
 .color-panel {
   position: fixed;

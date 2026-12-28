@@ -1,8 +1,8 @@
 # GoL Banner
 
 Type a message and get a working Game of Life machine that prints it, like the ticker on the
-[Golly homepage](https://golly.sourceforge.io/). Export it as a GIF, a PNG, or an RLE pattern that
-runs in Golly.
+[Golly homepage](https://golly.sourceforge.io/). Export it as a GIF, a video, a PNG, or an RLE
+pattern that runs in Golly.
 
 Nothing is faked: the banner is a real Life pattern, simulated in the browser.
 
@@ -27,9 +27,13 @@ it.
 | ------------ | ---------------------------------------------------------------- |
 | `src/life`   | Bit-packed Life simulation, RLE                                  |
 | `src/ticker` | Lettering, bitmaps, the machine parts and how they are assembled |
-| `src/render` | Zoomed-out drawing, GIF encoder                                  |
-| `src/worker` | Simulation and GIF drawing, off the main thread                  |
+| `src/render` | Zoomed-out drawing, GIF encoder, MP4 and WebM writers            |
+| `src/worker` | Simulation, GIF and video drawing, off the main thread           |
 | `src/ui`     | Banner with magnifier, pixel board, player, settings in the URL  |
+
+Videos come from the browser's own encoder (WebCodecs): H.264 in MP4 where it can, VP9 in WebM
+otherwise, and no button where it can do neither. They have the same frame times as the GIF, and are
+one pixel larger where its size is odd.
 
 ## Development
 

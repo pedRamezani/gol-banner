@@ -1,3 +1,5 @@
+import { setIcon } from './icons';
+
 /** The element with this id, checked to be of the expected type. */
 export function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
@@ -24,4 +26,24 @@ export function download(data: BlobPart, type: string, filename: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 10_000);
+}
+
+/** Put a text on the clipboard, and say on the button whether that worked. */
+export function copyText(button: HTMLButtonElement, text: () => string, label: string): void {
+  const report = (icon: 'check' | 'copy', result: string): void => {
+    setIcon(button, icon, result);
+    setTimeout(() => {
+      setIcon(button, 'copy', label);
+    }, 1600);
+  };
+  // Without HTTPS there is no clipboard at all, which throws before there is a promise.
+  const write = async (): Promise<void> => navigator.clipboard.writeText(text());
+  write().then(
+    () => {
+      report('check', 'Copied');
+    },
+    () => {
+      report('copy', 'Copy failed');
+    },
+  );
 }

@@ -1,7 +1,8 @@
 import type { FieldInfo } from '../render/raster';
 import type { TickerOptions } from '../ticker/build';
 import type { LoopPlan } from '../ticker/plan';
-import type { FromWorker, GifRequest, ToWorker } from '../worker/protocol';
+import type { Video } from '../render/video';
+import type { DrawRequest, FromWorker, ToWorker } from '../worker/protocol';
 
 /** One simulated loop. `frames` grows until it holds `plan.frames` entries. */
 export interface Run {
@@ -26,6 +27,8 @@ export class Simulation {
   #plan: LoopPlan | null = null;
   #run: Run | null = null;
   #gif: PromiseWithResolvers<Uint8Array<ArrayBuffer>> | null = null;
+  #video: PromiseWithResolvers<Video> | null = null;
+  #onShare: (share: number) => void = () => undefined;
 
   constructor(listeners: Listeners) {
     this.#listeners = listeners;
@@ -33,8 +36,7 @@ export class Simulation {
       this.#receive(event.data);
     });
     this.#worker.addEventListener('error', () => {
-      this.#gif?.reject(new Error('The simulation stopped'));
-      this.#gif = null;
+      this.#abandon('The simulation stopped');
       listeners.onFail();
     });
   }
@@ -43,15 +45,29 @@ export class Simulation {
     this.#id++;
     this.#plan = plan;
     this.#run = null;
-    this.#gif?.reject(new Error('The banner changed while the GIF was being drawn'));
-    this.#gif = null;
+    this.#abandon('The banner changed while the file was being drawn');
     this.#send({ type: 'run', run: this.#id, ticker, plan });
   }
 
-  gif(request: GifRequest): Promise<Uint8Array<ArrayBuffer>> {
+  gif(request: DrawRequest): Promise<Uint8Array<ArrayBuffer>> {
     this.#gif = Promise.withResolvers();
     this.#send({ type: 'gif', run: this.#id, request });
     return this.#gif.promise;
+  }
+
+  /** Draw a video. `onShare` hears how much is done, from 0 to 1. */
+  video(request: DrawRequest, onShare: (share: number) => void): Promise<Video> {
+    this.#video = Promise.withResolvers();
+    this.#onShare = onShare;
+    this.#send({ type: 'video', run: this.#id, request });
+    return this.#video.promise;
+  }
+
+  #abandon(reason: string): void {
+    this.#gif?.reject(new Error(reason));
+    this.#video?.reject(new Error(reason));
+    this.#gif = null;
+    this.#video = null;
   }
 
   #send(message: ToWorker): void {
@@ -72,9 +88,20 @@ export class Simulation {
         this.#gif?.resolve(message.data);
         this.#gif = null;
         break;
+      case 'video':
+        this.#video?.resolve(message.video);
+        this.#video = null;
+        break;
+      case 'progress':
+        this.#onShare(message.share);
+        break;
       case 'failed':
         if (message.task === 'run') this.#listeners.onFail();
-        else this.#gif?.reject(new Error('The GIF could not be drawn'));
+        else if (message.task === 'gif') this.#abandon('The GIF could not be drawn');
+        else
+          this.#abandon(
+            'This browser cannot make a video this large. Choose a smaller file size or less detail.',
+          );
         break;
       case 'done':
         break;

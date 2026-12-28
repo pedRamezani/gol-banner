@@ -27,6 +27,10 @@ export interface Settings {
   readonly drawing: Bitmap | null;
 }
 
+const DEFAULT_BACKGROUND = '#ffffff';
+/** How a link says that there is no background. */
+const NO_PAPER = 'none';
+
 export const DEFAULTS: Settings = {
   text: 'Hello Life',
   lettering: 'tall',
@@ -37,7 +41,7 @@ export const DEFAULTS: Settings = {
   crop: 'trimmed',
   cellsPerDot: 8,
   scale: 2,
-  palette: { cells: '#333333', background: '#ffffff' },
+  palette: { cells: '#333333', background: DEFAULT_BACKGROUND },
   drawing: null,
 };
 
@@ -68,7 +72,7 @@ export function encodeSettings(settings: Settings): string {
   put('zoom', settings.cellsPerDot, DEFAULTS.cellsPerDot);
   put('scale', settings.scale, DEFAULTS.scale);
   put('cells', settings.palette.cells.slice(1), DEFAULTS.palette.cells.slice(1));
-  put('paper', settings.palette.background.slice(1), DEFAULTS.palette.background.slice(1));
+  put('paper', paperName(settings.palette.background), paperName(DEFAULTS.palette.background));
   if (settings.drawing) params.set('pixels', encodeBitmap(settings.drawing));
   return params.toString();
 }
@@ -88,7 +92,8 @@ export function decodeSettings(fragment: string): Settings {
     scale: oneOf(SCALES, toNumber(params.get('scale')), DEFAULTS.scale),
     palette: {
       cells: color(params.get('cells'), DEFAULTS.palette.cells),
-      background: color(params.get('paper'), DEFAULTS.palette.background),
+      background:
+        params.get('paper') === NO_PAPER ? null : color(params.get('paper'), DEFAULT_BACKGROUND),
     },
     drawing: decodeBitmap(params.get('pixels')),
   };
@@ -134,6 +139,10 @@ function integer(
 ): number {
   if (value === null || !/^\d+$/.test(value)) return fallback;
   return Math.min(range.max, Math.max(range.min, Number(value)));
+}
+
+function paperName(background: string | null): string {
+  return background?.slice(1) ?? NO_PAPER;
 }
 
 function color(value: string | null, fallback: string): string {

@@ -1,5 +1,4 @@
 import '@fontsource-variable/golos-text';
-import { encodeRle } from './life/rle';
 import {
   createBitmap,
   inkWidth,
@@ -11,13 +10,13 @@ import {
 } from './ticker/bitmap';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
-import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
 import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
-import { byId, download, radios } from './ui/dom';
+import { byId, copyText, radios } from './ui/dom';
+import { Exports } from './ui/exports';
 import { placeIcons, setIcon } from './ui/icons';
 import { loopOf, Player } from './ui/player';
 import { Replay } from './ui/replay';
@@ -64,8 +63,7 @@ const moves: readonly (readonly [HTMLButtonElement, Point])[] = [
 const reset = byId('reset', HTMLButtonElement);
 const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
-const saveButtons = ['save-gif', 'save-png', 'save-rle'].map((id) => byId(id, HTMLButtonElement));
-const [saveGif, savePng, saveRle] = saveButtons;
+const swap = byId('swap', HTMLButtonElement);
 
 let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
 // Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
@@ -74,6 +72,8 @@ let run: Run | null = null;
 /** The run whose picture is on the banner. */
 let shown: Run | null = null;
 let rebuildTimer = 0;
+/** Whether `run` still shows older settings. */
+let outdated = true;
 let warningTimer = 0;
 /** The message, if the field had to cut what was typed or pasted into it. */
 let shortened: string | null = null;
@@ -91,9 +91,15 @@ placeIcons();
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
   update({ palette: { ...settings.palette, cells } });
 });
-const paperPicker = new ColorPicker(byId('paper', HTMLElement), 'Background', (background) => {
+const pickBackground = (background: string | null): void => {
   update({ palette: { ...settings.palette, background } });
-});
+};
+const paperPicker = new ColorPicker(
+  byId('paper', HTMLElement),
+  'Background',
+  pickBackground,
+  pickBackground,
+);
 
 const stage = new Stage(settings);
 const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showPosition);
@@ -108,6 +114,7 @@ const board = new Board(message(settings).bitmap, {
 const simulation = new Simulation({
   onProgress: (next) => {
     run = next;
+    if (rebuildTimer === 0) outdated = false;
     player.setProgress(next.frames.length, next.plan);
     seek.max = String(loopOf(next.plan) - 1);
     jumpTo.max = seek.max;
@@ -118,6 +125,7 @@ const simulation = new Simulation({
     exportStatus.textContent = 'The simulation stopped. Reload the page to start it again.';
   },
 });
+const downloads = new Exports(simulation, stage.picture, settings);
 
 /** What the settings print, before it is fitted to a loop. */
 function printed(from: Settings): Bitmap {
@@ -147,11 +155,12 @@ function update(patch: Partial<Settings>): void {
   stage.setView(settings);
   const simulated = ['text', 'lettering', 'gap', 'drawing', 'tapeColumns', 'galaxies', 'speed'];
   if (Object.keys(patch).some((key) => simulated.includes(key))) scheduleRebuild();
+  syncDownloads();
   window.history.replaceState(null, '', `#${encodeSettings(settings)}`);
 }
 
 function scheduleRebuild(): void {
-  for (const button of saveButtons) button.disabled = true;
+  outdated = true;
   exportStatus.textContent = '';
   clearTimeout(rebuildTimer);
   rebuildTimer = window.setTimeout(rebuild, REBUILD_DELAY_MS);
@@ -160,8 +169,7 @@ function scheduleRebuild(): void {
 /** Downloads need a finished loop that shows the current settings and is not empty. */
 function syncDownloads(): void {
   const finished = run !== null && run.frames.length >= run.plan.frames;
-  const ready = finished && rebuildTimer === 0 && !isEmpty();
-  for (const button of saveButtons) button.disabled = !ready;
+  downloads.sync(settings, isEmpty() ? null : run, finished && !outdated);
 }
 
 function rebuild(): void {
@@ -195,6 +203,7 @@ function syncControls(): void {
   for (const [name, value] of Object.entries(chosen)) {
     for (const radio of radios(name)) radio.checked = radio.value === value;
   }
+  swap.disabled = settings.palette.background === null;
   undo.disabled = history.length === 0;
   redo.disabled = undone.length === 0;
   clear.disabled = isEmpty();
@@ -347,14 +356,6 @@ function stepBy(generations: number): void {
   player.stepBy(generations);
 }
 
-function filename(extension: string): string {
-  const slug = settings.text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return `${settings.drawing || slug === '' ? 'gol-banner' : slug}.${extension}`;
-}
-
 /** Wire a radio group to the setting it controls. */
 function onChoice<T>(name: string, options: readonly T[], apply: (value: T) => void): void {
   for (const radio of radios(name)) {
@@ -417,8 +418,9 @@ tape.addEventListener('input', () => {
 galaxies.addEventListener('change', () => {
   update({ galaxies: galaxies.checked });
 });
-byId('swap', HTMLButtonElement).addEventListener('click', () => {
+swap.addEventListener('click', () => {
   const { cells, background } = settings.palette;
+  if (background === null) return;
   update({ palette: { cells: background, background: cells } });
 });
 undo.addEventListener('click', () => {
@@ -506,67 +508,9 @@ jump.addEventListener('submit', (event) => {
   player.seek(jumpTo.valueAsNumber);
 });
 
-saveGif?.addEventListener('click', () => {
-  if (!run) return;
-  saveGif.disabled = true;
-  exportStatus.textContent = 'Drawing the GIF';
-  const { crop, cellsPerDot, scale, palette } = settings;
-  const name = filename('gif');
-  simulation
-    .gif({ crop, cellsPerDot, scale, palette, delay: run.plan.delay })
-    .then((data) => {
-      download(data, 'image/gif', name);
-      exportStatus.textContent = `Saved ${name}, ${number.format(Math.ceil(data.length / 1024))} KB`;
-      syncDownloads();
-    })
-    .catch((error: unknown) => {
-      // A newer run re-enables the button itself once it is ready.
-      exportStatus.textContent = error instanceof Error ? error.message : 'The GIF failed';
-    });
-});
-savePng?.addEventListener('click', () => {
-  const { width, height } = stage.picture;
-  const canvas = document.createElement('canvas');
-  canvas.width = width * settings.scale;
-  canvas.height = height * settings.scale;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  context.imageSmoothingEnabled = false;
-  context.drawImage(stage.picture, 0, 0, canvas.width, canvas.height);
-  canvas.toBlob((blob) => {
-    if (blob) download(blob, 'image/png', filename('png'));
-  });
-});
-saveRle?.addEventListener('click', () => {
-  const start = run?.frames[0];
-  if (!run || !start) return;
-  const rle = encodeRle(start, run.field.width, run.field.height, [
-    settings.drawing
-      ? 'Ticker made with GoL Banner'
-      : `Ticker made with GoL Banner: ${settings.text}`,
-    `The tape repeats every ${String(run.plan.columns * PERIOD)} generations.`,
-    'Based on GollyTicker-Take4 by Brice Due (2005), modified by Dave Greene (2006).',
-    'Memory loops from the Decimal Counter by Alan Hensel (1994).',
-  ]);
-  download(rle, 'text/plain', filename('rle'));
-});
-
 const copyLink = byId('copy-link', HTMLButtonElement);
 copyLink.addEventListener('click', () => {
-  const report = (icon: 'check' | 'copy', label: string): void => {
-    setIcon(copyLink, icon, label);
-    setTimeout(() => {
-      setIcon(copyLink, 'copy', 'Copy link');
-    }, 1600);
-  };
-  navigator.clipboard.writeText(location.href).then(
-    () => {
-      report('check', 'Copied');
-    },
-    () => {
-      report('copy', 'Copy failed');
-    },
-  );
+  copyText(copyLink, () => location.href, 'Copy link');
 });
 window.addEventListener('hashchange', () => {
   ownGap = null;
