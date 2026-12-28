@@ -26,7 +26,9 @@ const controls = byId('controls', HTMLFormElement);
 const text = byId('text', HTMLInputElement);
 const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
+const gapValue = byId('gap-value', HTMLElement);
 const tape = byId('tape', HTMLInputElement);
+const tapeValue = byId('tape-value', HTMLElement);
 const galaxies = byId('galaxies', HTMLInputElement);
 const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
@@ -135,6 +137,8 @@ function syncControls(): void {
   if (text.value !== settings.text) text.value = settings.text;
   syncGap();
   tape.value = String(settings.tapeColumns);
+  tapeValue.textContent = `${String(settings.tapeColumns)} columns`;
+  tape.setAttribute('aria-valuetext', tapeValue.textContent);
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
   paperPicker.setValue(settings.palette.background);
@@ -177,6 +181,7 @@ function syncGap(): void {
   gap.max = String(gaps.length - 1);
   gap.value = String(chosen);
   gap.setAttribute('aria-valuetext', `At least ${String(gaps[chosen])} columns`);
+  gapValue.textContent = `${String(gaps[chosen])}+ columns`;
 }
 
 function describeText(): string {

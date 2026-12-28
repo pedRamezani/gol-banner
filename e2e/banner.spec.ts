@@ -83,6 +83,8 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   // The slider counts through stops, so the columns are read from the address.
   const columns = (): number => linked(page).gap;
   const label = await slider.getAttribute('aria-valuetext');
+  const shown = await page.locator('#gap-value').innerText();
+  expect(label).toBe(`At least ${shown.replace('+', '')}`);
   const golly = page.getByRole('button', { name: 'Load Golly’s banner' });
   const reset = page.getByRole('button', { name: 'Back to lettering' });
   const undo = page.getByRole('button', { name: 'Undo' });
@@ -491,11 +493,27 @@ test('works the magnifier by keyboard alone', async ({ page }) => {
 test('starts with a readable tape on phones without changing links', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
   const link = page.url();
   await page.setViewportSize(isMobile ? { width: 1280, height: 800 } : { width: 375, height: 800 });
   await page.goto('about:blank');
   await page.goto(link);
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
+});
+
+test('shows slider values without moving the page', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const height = (): Promise<number> => page.locator('#controls').evaluate((el) => el.scrollHeight);
+  const before = await height();
+  for (const [value, columns] of [
+    ['30', '30 columns'],
+    ['160', '160 columns'],
+  ] as const) {
+    await page.locator('#tape').fill(value);
+    await expect(page.locator('#tape-value')).toHaveText(columns);
+    await expect(page.locator('#tape')).toHaveAttribute('aria-valuetext', columns);
+    expect(await height()).toBe(before);
+  }
 });
