@@ -1,6 +1,14 @@
 import '@fontsource-variable/golos-text';
 import { encodeRle } from './life/rle';
-import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
+import {
+  createBitmap,
+  inkWidth,
+  resizeColumns,
+  shift,
+  trimColumns,
+  type Bitmap,
+  type Point,
+} from './ticker/bitmap';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
@@ -12,7 +20,14 @@ import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
 import { Player } from './ui/player';
-import { decodeSettings, encodeSettings, GAP, startSettings, type Settings } from './ui/settings';
+import {
+  decodeSettings,
+  encodeSettings,
+  GAP,
+  MAX_DRAWING,
+  startSettings,
+  type Settings,
+} from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -34,6 +49,14 @@ const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
 const undo = byId('undo', HTMLButtonElement);
+const redo = byId('redo', HTMLButtonElement);
+const clear = byId('clear', HTMLButtonElement);
+const moves: readonly (readonly [HTMLButtonElement, Point])[] = [
+  [byId('move-left', HTMLButtonElement), { column: -1, row: 0 }],
+  [byId('move-up', HTMLButtonElement), { column: 0, row: -1 }],
+  [byId('move-down', HTMLButtonElement), { column: 0, row: 1 }],
+  [byId('move-right', HTMLButtonElement), { column: 1, row: 0 }],
+];
 const reset = byId('reset', HTMLButtonElement);
 const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
@@ -52,7 +75,13 @@ let warningTimer = 0;
 let shortened: string | null = null;
 /** The user's own spacing while Golly's banner sets another one. */
 let ownGap: number | null = null;
-let history: { readonly settings: Settings; readonly ownGap: number | null }[] = [];
+interface Step {
+  readonly settings: Settings;
+  readonly ownGap: number | null;
+}
+let history: Step[] = [];
+/** Steps taken back, the latest last. Any new edit ends them. */
+let undone: Step[] = [];
 
 placeIcons();
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
@@ -67,7 +96,8 @@ const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matche
 const board = new Board(message(settings).bitmap, {
   onStroke: remember,
   onChange: (drawing) => {
-    update({ drawing });
+    // Dark columns on the right would count towards the widest drawing a link can hold.
+    update({ drawing: trimColumns(drawing) });
   },
 });
 const simulation = new Simulation({
@@ -86,6 +116,12 @@ const simulation = new Simulation({
 /** What the settings print, before it is fitted to a loop. */
 function printed(from: Settings): Bitmap {
   return from.drawing ?? setText(from.text, from.lettering);
+}
+
+/** The printed pixels moved by one square. Null where a stone would leave the board. */
+function moved(by: Point): Bitmap | null {
+  const drawing = shift(printed(settings), by);
+  return drawing && drawing.columns <= MAX_DRAWING.columns ? drawing : null;
 }
 
 function isEmpty(): boolean {
@@ -154,6 +190,9 @@ function syncControls(): void {
     for (const radio of radios(name)) radio.checked = radio.value === value;
   }
   undo.disabled = history.length === 0;
+  redo.disabled = undone.length === 0;
+  clear.disabled = isEmpty();
+  for (const [button, by] of moves) button.disabled = moved(by) === null;
   reset.disabled = settings.drawing === null;
   controls.classList.toggle('custom-pixels', settings.drawing !== null);
   syncTextHelp();
@@ -217,11 +256,25 @@ function describeText(): string {
 function remember(): void {
   history.push({ settings, ownGap });
   if (history.length > UNDO_LIMIT) history.shift();
+  undone = [];
+}
+
+/** Go to the latest step of one list, and leave the current state on the other. */
+function travel(from: Step[], to: Step[]): void {
+  // A stroke would go on with the pixels it started from.
+  if (board.busy) return;
+  const step = from.pop();
+  if (!step) return;
+  to.push({ settings, ownGap });
+  const { text: oldText, lettering, drawing, gap: oldGap } = step.settings;
+  ownGap = step.ownGap;
+  update({ text: oldText, lettering, drawing, gap: oldGap });
 }
 
 /** Drop the pixels from the board, and the spacing that came with them. */
 function printLettering(patch: Partial<Settings> = {}): void {
   if (settings.drawing) remember();
+  undone = [];
   const restored = ownGap ?? settings.gap;
   ownGap = null;
   update({ gap: restored, ...patch, drawing: null });
@@ -320,7 +373,12 @@ gap.addEventListener('input', () => {
   const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
   if (chosen === undefined) return;
   ownGap = null;
-  history = history.map((step) => ({ settings: { ...step.settings, gap: chosen }, ownGap: null }));
+  const respace = (step: Step): Step => ({
+    settings: { ...step.settings, gap: chosen },
+    ownGap: null,
+  });
+  history = history.map(respace);
+  undone = undone.map(respace);
   update({ gap: chosen });
 });
 tape.addEventListener('input', () => {
@@ -334,11 +392,35 @@ byId('swap', HTMLButtonElement).addEventListener('click', () => {
   update({ palette: { cells: background, background: cells } });
 });
 undo.addEventListener('click', () => {
-  const previous = history.pop();
-  if (!previous) return;
-  const { text: oldText, lettering, drawing, gap: oldGap } = previous.settings;
-  ownGap = previous.ownGap;
-  update({ text: oldText, lettering, drawing, gap: oldGap });
+  travel(history, undone);
+});
+redo.addEventListener('click', () => {
+  travel(undone, history);
+});
+clear.addEventListener('click', () => {
+  if (board.busy) return;
+  remember();
+  update({ drawing: createBitmap(1, printed(settings).rows) });
+});
+for (const [button, by] of moves) {
+  button.addEventListener('click', () => {
+    const drawing = moved(by);
+    if (board.busy || !drawing) return;
+    remember();
+    update({ drawing });
+  });
+}
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || (key !== 'z' && !isRedo)) return;
+  // Text fields have their own undo.
+  if (event.target instanceof HTMLInputElement && event.target.matches('[type="text"]')) return;
+  if (history.length + undone.length === 0) return;
+  // The browser would undo typing in the message from here, and that replaces the pixels.
+  event.preventDefault();
+  if (isRedo) travel(undone, history);
+  else travel(history, undone);
 });
 reset.addEventListener('click', () => {
   printLettering();
@@ -423,6 +505,7 @@ copyLink.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', () => {
   ownGap = null;
+  undone = [];
   update(decodeSettings(location.hash));
 });
 
