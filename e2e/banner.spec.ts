@@ -185,3 +185,15 @@ test('works the magnifier by keyboard alone', async ({ page }) => {
   await pin.press('Space');
   await expect(loupe).toBeVisible();
 });
+
+test('starts with a readable tape on phones without changing links', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  const link = page.url();
+  await page.setViewportSize(isMobile ? { width: 1280, height: 800 } : { width: 375, height: 800 });
+  await page.goto('about:blank');
+  await page.goto(link);
+  await ready(page);
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+});

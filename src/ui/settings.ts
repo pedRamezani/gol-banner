@@ -41,13 +41,24 @@ export const DEFAULTS: Settings = {
   drawing: null,
 };
 
-/** Settings as a URL fragment, holding only what differs from the defaults. */
+/** Where a narrow screen starts instead: the tape alone, short enough to read the letters. */
+const NARROW_START: Partial<Settings> = { crop: 'tape', tapeColumns: 45 };
+
+/** Settings for a new visit. A link, even to the defaults, looks the same on every screen. */
+export function startSettings(fragment: string, narrow: boolean): Settings {
+  if (narrow && fragment.replace(/^#/, '') === '') return { ...DEFAULTS, ...NARROW_START };
+  return decodeSettings(fragment);
+}
+
+/**
+ * Settings as a URL fragment: the text, and whatever else differs from the defaults. The text is
+ * always there to tell a link to the default banner from a first visit.
+ */
 export function encodeSettings(settings: Settings): string {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ text: settings.text });
   const put = (key: string, value: string | number, fallback: string | number): void => {
     if (value !== fallback) params.set(key, String(value));
   };
-  put('text', settings.text, DEFAULTS.text);
   put('type', settings.lettering, DEFAULTS.lettering);
   put('gap', settings.gap, DEFAULTS.gap);
   put('tape', settings.tapeColumns, DEFAULTS.tapeColumns);

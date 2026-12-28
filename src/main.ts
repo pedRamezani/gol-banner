@@ -11,7 +11,7 @@ import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
 import { FRAME_DELAY, Player } from './ui/player';
-import { decodeSettings, encodeSettings, type Settings } from './ui/settings';
+import { decodeSettings, encodeSettings, startSettings, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -33,7 +33,9 @@ const exportStatus = byId('export-status', HTMLElement);
 const saveButtons = ['save-gif', 'save-png', 'save-rle'].map((id) => byId(id, HTMLButtonElement));
 const [saveGif, savePng, saveRle] = saveButtons;
 
-let settings = decodeSettings(location.hash);
+let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
+// Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
+if (location.hash === '') window.history.replaceState(null, '', `#${encodeSettings(settings)}`);
 let run: Run | null = null;
 let rebuildTimer = 0;
 const history: Settings[] = [];
