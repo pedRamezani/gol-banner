@@ -28,7 +28,7 @@
           height="130"
           tabindex="0"
           role="img"
-          aria-label="The animated banner. Use the arrow keys to move a magnifier over it."
+          aria-label="The animated banner. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
         ></canvas>
         <canvas id="loupe" class="loupe" aria-hidden="true" hidden></canvas>
         <noscript
@@ -42,6 +42,28 @@
         <button type="button" class="button" id="play" data-icon="pause">Pause</button>
         <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position in the loop" />
         <output id="readout" class="readout" for="seek"></output>
+      </div>
+
+      <div class="magnifier">
+        <p class="help for-mouse">
+          Move over the banner to see its cells. Click to pin the magnifier.
+        </p>
+        <p class="help for-touch">
+          Tap the banner to see its cells. Tap the magnifier to close it.
+        </p>
+        <label class="check"
+          ><input type="checkbox" id="loupe-pin" /><span>Pin magnifier</span></label
+        >
+        <fieldset class="choice">
+          <legend class="visually-hidden">Magnifier zoom</legend>
+          <div class="segments">
+            <label><input type="radio" name="loupe-level" value="wide" /><span>Wide</span></label>
+            <label
+              ><input type="radio" name="loupe-level" value="medium" /><span>Medium</span></label
+            >
+            <label><input type="radio" name="loupe-level" value="close" /><span>Close</span></label>
+          </div>
+        </fieldset>
       </div>
 
       <form class="desk" id="controls" autocomplete="off">
