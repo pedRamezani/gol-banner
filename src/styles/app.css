@@ -36,7 +36,6 @@
   overflow: clip;
 }
 #banner {
-  image-rendering: pixelated;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -65,6 +64,22 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.magnifier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: 0 var(--gutter) var(--space-md);
+}
+.magnifier .help {
+  flex: 1 1 20rem;
+}
+.magnifier .segments {
+  margin-block-start: 0;
 }
 
 /* The desk under it */
@@ -103,6 +118,18 @@
 #text-help.full {
   color: var(--color-ink);
   font-weight: 600;
+}
+/* Help for one kind of pointer. Exactly one of the two shows. */
+.for-touch {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+  .for-touch {
+    display: revert;
+  }
 }
 .text-input {
   inline-size: 100%;
@@ -507,7 +534,7 @@ input[type='range'] {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-sm);
   }
-  /* Room for two lines, so the board stays put when the note changes. */
+  /* Room for both lines, so the board does not move when the first stone changes this text. */
   #text-help {
     min-block-size: 2lh;
   }

@@ -4,14 +4,14 @@ import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
-import { planLoop, SPEEDS, type LoopPlan } from './ticker/plan';
+import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
-import { FRAME_DELAY, Player } from './ui/player';
-import { decodeSettings, encodeSettings, type Settings } from './ui/settings';
+import { Player } from './ui/player';
+import { decodeSettings, encodeSettings, GAP, startSettings, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -34,8 +34,12 @@ const exportStatus = byId('export-status', HTMLElement);
 const saveButtons = ['save-gif', 'save-png', 'save-rle'].map((id) => byId(id, HTMLButtonElement));
 const [saveGif, savePng, saveRle] = saveButtons;
 
-let settings = decodeSettings(location.hash);
+let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
+// Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
+if (location.hash === '') window.history.replaceState(null, '', `#${encodeSettings(settings)}`);
 let run: Run | null = null;
+/** The run whose picture is on the banner. */
+let shown: Run | null = null;
 let rebuildTimer = 0;
 /** The message, if the field had to cut what was typed or pasted into it. */
 let shortened: string | null = null;
@@ -62,7 +66,7 @@ const board = new Board(message(settings).bitmap, {
 const simulation = new Simulation({
   onProgress: (next) => {
     run = next;
-    player.setLength(next.frames.length, next.plan.frames);
+    player.setProgress(next.frames.length, next.plan);
     seek.max = String(next.plan.frames - 1);
     syncDownloads();
     showFrame();
@@ -73,17 +77,17 @@ const simulation = new Simulation({
 });
 
 /** What the settings print, before it is fitted to a loop. */
-function artwork(from: Settings): Bitmap {
+function printed(from: Settings): Bitmap {
   return from.drawing ?? setText(from.text, from.lettering);
 }
 
 function isEmpty(): boolean {
-  return inkWidth(artwork(settings)) === 0;
+  return inkWidth(printed(settings)) === 0;
 }
 
 /** What the settings print: the loop that fits, and the pixels on it. */
 function message(from: Settings): { plan: LoopPlan; bitmap: Bitmap } {
-  const source = artwork(from);
+  const source = printed(from);
   const plan = planLoop(inkWidth(source) + from.gap, from.speed);
   return { plan, bitmap: resizeColumns(source, plan.columns) };
 }
@@ -124,7 +128,7 @@ function rebuild(): void {
 function syncControls(): void {
   board.setBitmap(message(settings).bitmap);
   if (text.value !== settings.text) text.value = settings.text;
-  gap.value = String(settings.gap);
+  syncGap();
   tape.value = String(settings.tapeColumns);
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
@@ -151,6 +155,15 @@ function syncTextHelp(): void {
   textHelp.textContent = describeText();
 }
 
+/** The slider counts through the spacings that differ, not through columns. */
+function syncGap(): void {
+  const gaps = usefulGaps(inkWidth(printed(settings)), GAP);
+  const chosen = gaps.findIndex((useful) => useful >= settings.gap);
+  gap.max = String(gaps.length - 1);
+  gap.value = String(chosen);
+  gap.setAttribute('aria-valuetext', `At least ${String(gaps[chosen])} columns`);
+}
+
 function describeText(): string {
   if (settings.drawing && isEmpty()) {
     return 'The board is empty. Place a stone or type a message.';
@@ -167,11 +180,11 @@ function describeText(): string {
     notes.push(`${counter}.`);
   }
   const replaced = [...substitutions(settings.text)];
-  const missing = replaced.filter(([, printed]) => /^\?+$/.test(printed)).map(([char]) => char);
+  const missing = replaced.filter(([, output]) => /^\?+$/.test(output)).map(([char]) => char);
   const changed = replaced.filter(([char]) => !missing.includes(char));
   if (changed.length > 0) {
     const from = changed.map(([char]) => char).join(' ');
-    const to = changed.map(([, printed]) => printed).join(' ');
+    const to = changed.map(([, output]) => output).join(' ');
     notes.push(`${from} ${changed.length > 1 ? 'print' : 'prints'} as ${to}.`);
   }
   if (missing.length > 0) {
@@ -196,8 +209,27 @@ function printLettering(patch: Partial<Settings> = {}): void {
 
 function showFrame(): void {
   if (!run) return;
-  const { plan, frames } = run;
-  stage.show(run, player.frame);
+  const { frames } = run;
+  // While a paused position is still on its way, the picture stays as it is. Only a
+  // different machine shows its latest frame at once.
+  if (player.frame < frames.length || !shown || !isSameMachine(run, shown)) {
+    stage.show(run, Math.min(player.frame, frames.length - 1));
+    shown = run;
+  }
+  showPosition(run);
+}
+
+function isSameMachine(a: Run, b: Run): boolean {
+  if (a === b) return true;
+  const [start, other] = [a.frames[0], b.frames[0]];
+  return (
+    a.field.width === b.field.width &&
+    start?.length === other?.length &&
+    start?.every((cell, i) => cell === other?.[i]) === true
+  );
+}
+
+function showPosition({ plan, frames }: Run): void {
   seek.value = String(player.frame);
   const loop = plan.columns * PERIOD;
   const cells = frames[player.frame]?.length ?? 0;
@@ -264,8 +296,9 @@ onChoice('scale', [1, 2, 3], (scale) => {
   update({ scale });
 });
 gap.addEventListener('input', () => {
-  // Undo does not cover the slider, so its value holds for the earlier steps too.
-  const chosen = gap.valueAsNumber;
+  // Undo does not cover the slider, so its spacing holds for the earlier steps too.
+  const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
+  if (chosen === undefined) return;
   ownGap = null;
   history = history.map((step) => ({ settings: { ...step.settings, gap: chosen }, ownGap: null }));
   update({ gap: chosen });
@@ -307,12 +340,13 @@ seek.addEventListener('input', () => {
 });
 
 saveGif?.addEventListener('click', () => {
+  if (!run) return;
   saveGif.disabled = true;
   exportStatus.textContent = 'Drawing the GIF';
   const { crop, cellsPerDot, scale, palette } = settings;
   const name = filename('gif');
   simulation
-    .gif({ crop, cellsPerDot, scale, palette, delay: FRAME_DELAY })
+    .gif({ crop, cellsPerDot, scale, palette, delay: run.plan.delay })
     .then((data) => {
       download(data, 'image/gif', name);
       exportStatus.textContent = `Saved ${name}, ${number.format(Math.ceil(data.length / 1024))} KB`;
@@ -324,14 +358,14 @@ saveGif?.addEventListener('click', () => {
     });
 });
 savePng?.addEventListener('click', () => {
-  const { width, height } = stage.canvas;
+  const { width, height } = stage.picture;
   const canvas = document.createElement('canvas');
   canvas.width = width * settings.scale;
   canvas.height = height * settings.scale;
   const context = canvas.getContext('2d');
   if (!context) return;
   context.imageSmoothingEnabled = false;
-  context.drawImage(stage.canvas, 0, 0, canvas.width, canvas.height);
+  context.drawImage(stage.picture, 0, 0, canvas.width, canvas.height);
   canvas.toBlob((blob) => {
     if (blob) download(blob, 'image/png', filename('png'));
   });
