@@ -7,8 +7,12 @@ import check from '~icons/pixelarticons/check';
 import chevron from '~icons/pixelarticons/chevron-down';
 import back from '~icons/pixelarticons/chevron-left';
 import forward from '~icons/pixelarticons/chevron-right';
+import code from '~icons/pixelarticons/code';
+import collapse from '~icons/pixelarticons/collapse';
 import copy from '~icons/pixelarticons/copy';
 import download from '~icons/pixelarticons/download';
+import edit from '~icons/pixelarticons/edit';
+import external from '~icons/pixelarticons/external-link';
 import grid from '~icons/pixelarticons/grid-3x3';
 import image from '~icons/pixelarticons/image';
 import artwork from '~icons/pixelarticons/image-new';
@@ -17,6 +21,7 @@ import pause from '~icons/pixelarticons/pause';
 import play from '~icons/pixelarticons/play';
 import redo from '~icons/pixelarticons/redo';
 import reload from '~icons/pixelarticons/reload';
+import scale from '~icons/pixelarticons/scale';
 import trash from '~icons/pixelarticons/trash';
 import undo from '~icons/pixelarticons/undo';
 
@@ -27,9 +32,13 @@ const ICONS = {
   back,
   check,
   chevron,
+  code,
+  collapse,
   copy,
   down,
   download,
+  edit,
+  external,
   forward,
   grid,
   image,
@@ -40,6 +49,7 @@ const ICONS = {
   redo,
   reload,
   right,
+  scale,
   trash,
   undo,
   up,

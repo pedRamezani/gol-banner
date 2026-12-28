@@ -16,19 +16,23 @@ import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
 import { byId, copyText, radios } from './ui/dom';
+import { embedCode } from './ui/embed';
 import { Exports } from './ui/exports';
 import { placeIcons, setIcon } from './ui/icons';
 import { loopOf, Player } from './ui/player';
 import { Replay } from './ui/replay';
 import {
   decodeSettings,
+  encodeBannerView,
   encodeSettings,
   GAP,
+  isBannerView,
   MAX_DRAWING,
   startSettings,
   type Settings,
 } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
+import { Solo } from './ui/solo';
 import { Stage } from './ui/stage';
 
 const REBUILD_DELAY_MS = 120;
@@ -64,6 +68,8 @@ const reset = byId('reset', HTMLButtonElement);
 const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
 const swap = byId('swap', HTMLButtonElement);
+const openBanner = byId('open-banner', HTMLAnchorElement);
+const edit = byId('edit', HTMLAnchorElement);
 
 let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
 // Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
@@ -102,6 +108,7 @@ const paperPicker = new ColorPicker(
 );
 
 const stage = new Stage(settings);
+const solo = new Solo(isBannerView(location.hash), togglePlay);
 const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showPosition);
 const replay = new Replay();
 const board = new Board(message(settings).bitmap, {
@@ -156,7 +163,12 @@ function update(patch: Partial<Settings>): void {
   const simulated = ['text', 'lettering', 'gap', 'drawing', 'tapeColumns', 'galaxies', 'speed'];
   if (Object.keys(patch).some((key) => simulated.includes(key))) scheduleRebuild();
   syncDownloads();
-  window.history.replaceState(null, '', `#${encodeSettings(settings)}`);
+  writeAddress();
+}
+
+function writeAddress(): void {
+  const address = solo.linked ? encodeBannerView(settings) : encodeSettings(settings);
+  window.history.replaceState(null, '', `#${address}`);
 }
 
 function scheduleRebuild(): void {
@@ -183,6 +195,8 @@ function rebuild(): void {
 }
 
 function syncControls(): void {
+  openBanner.href = `#${encodeBannerView(settings)}`;
+  edit.href = `#${encodeSettings(settings)}`;
   board.setBitmap(message(settings).bitmap);
   if (text.value !== settings.text) text.value = settings.text;
   syncGap();
@@ -338,6 +352,7 @@ function syncPosition({ plan, frames }: Run, cells: number): void {
 function syncPlay(): void {
   if (player.playing) setIcon(play, 'pause', 'Pause');
   else setIcon(play, 'play', 'Play');
+  solo.setPlaying(player.playing);
 }
 
 function togglePlay(): void {
@@ -446,6 +461,11 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
   if (!(event.metaKey || event.ctrlKey) || event.altKey || (key !== 'z' && !isRedo)) return;
+  if (solo.active) {
+    // Neither ours nor the browser's undo may change a banner whose editor is out of sight.
+    event.preventDefault();
+    return;
+  }
   // Text fields have their own undo.
   if (
     event.target instanceof HTMLInputElement &&
@@ -512,10 +532,23 @@ const copyLink = byId('copy-link', HTMLButtonElement);
 copyLink.addEventListener('click', () => {
   copyText(copyLink, () => location.href, 'Copy link');
 });
+const copyEmbed = byId('copy-embed', HTMLButtonElement);
+copyEmbed.addEventListener('click', () => {
+  const url = new URL(`#${encodeBannerView(settings)}`, location.href).href;
+  const title = settings.drawing ? 'Game of Life banner' : `Game of Life banner: ${settings.text}`;
+  copyText(copyEmbed, () => embedCode(url, title, stage.picture), 'Copy embed code', 'code');
+});
 window.addEventListener('hashchange', () => {
+  solo.linked = isBannerView(location.hash);
+  const next = decodeSettings(location.hash);
+  // The same banner with or without the editor runs on, and keeps its undo steps.
+  if (encodeSettings(next) === encodeSettings(settings)) {
+    writeAddress();
+    return;
+  }
   ownGap = null;
   undone = [];
-  update(decodeSettings(location.hash));
+  update(next);
 });
 
 syncControls();

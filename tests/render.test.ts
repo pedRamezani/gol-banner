@@ -14,10 +14,13 @@ import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster'
 import {
   DEFAULTS,
   decodeSettings,
+  encodeBannerView,
   encodeSettings,
+  isBannerView,
   startSettings,
   type Settings,
 } from '../src/ui/settings';
+import { embedCode } from '../src/ui/embed';
 import { randomBitmap, randomSource } from './random';
 
 /** Minimal GIF reader, written from the specification and not from the encoder. */
@@ -165,6 +168,25 @@ describe('rasterize', () => {
 });
 
 describe('settings in the URL', () => {
+  it('asks for the banner alone without touching the settings', () => {
+    const settings: Settings = { ...DEFAULTS, text: 'view=banner', gap: 12 };
+    const link = `#${encodeBannerView(settings)}`;
+    expect(isBannerView(link)).toBe(true);
+    expect(decodeSettings(link)).toEqual(settings);
+    expect(startSettings('#view=banner', true)).toEqual(DEFAULTS);
+    for (const other of ['', '#view=', '#view=editor', `#${encodeSettings(settings)}`]) {
+      expect(isBannerView(other)).toBe(false);
+    }
+  });
+
+  it('escapes the embed code, so a message cannot add to the page around it', () => {
+    const url = 'https://example.com/#text=a&view=banner';
+    const code = embedCode(url, '"><script>&', { width: 300, height: 100 });
+    expect(code).toContain('src="https://example.com/#text=a&amp;view=banner"');
+    expect(code).toContain('title="&quot;&gt;&lt;script&gt;&amp;"');
+    expect(code).toContain('aspect-ratio: 300 / 100');
+  });
+
   it('holds only the text for the defaults', () => {
     expect(encodeSettings(DEFAULTS)).toBe('text=Hello+Life');
     expect(decodeSettings('')).toEqual(DEFAULTS);

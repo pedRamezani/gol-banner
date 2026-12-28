@@ -30,6 +30,8 @@ export interface Settings {
 const DEFAULT_BACKGROUND = '#ffffff';
 /** How a link says that there is no background. */
 const NO_PAPER = 'none';
+/** How a link asks for the banner without the editor. */
+const BANNER_VIEW = ['view', 'banner'] as const;
 
 export const DEFAULTS: Settings = {
   text: 'Hello Life',
@@ -75,6 +77,16 @@ export function encodeSettings(settings: Settings): string {
   put('paper', paperName(settings.palette.background), paperName(DEFAULTS.palette.background));
   if (settings.drawing) params.set('pixels', encodeBitmap(settings.drawing));
   return params.toString();
+}
+
+/** A fragment that opens the banner without the editor. The editor's own links never do. */
+export function encodeBannerView(settings: Settings): string {
+  return `${encodeSettings(settings)}&${BANNER_VIEW.join('=')}`;
+}
+
+export function isBannerView(fragment: string): boolean {
+  const [key, value] = BANNER_VIEW;
+  return new URLSearchParams(fragment.replace(/^#/, '')).get(key) === value;
 }
 
 /** Read a URL fragment. Anything missing or malformed falls back to its default. */

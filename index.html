@@ -11,6 +11,14 @@
     <meta name="theme-color" content="#d8b56d" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles/app.css" />
+    <script>
+      // Before the first paint, so the editor never shows up in a banner-only view.
+      document.documentElement.classList.toggle('embedded', window.parent !== window);
+      document.documentElement.classList.toggle(
+        'banner-only',
+        new URLSearchParams(location.hash.slice(1)).get('view') === 'banner',
+      );
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
@@ -31,6 +39,16 @@
           aria-label="The animated banner. Press Space to play or pause it, and comma or full stop to go back or forward one generation. Use the arrow keys to move a magnifier over it, plus and minus to change its zoom, Enter to pin it, and Escape to hide it."
         ></canvas>
         <canvas id="loupe" class="loupe" aria-hidden="true" hidden></canvas>
+        <div class="stage-controls" role="group" aria-label="Banner controls">
+          <button type="button" class="icon-button" id="stage-play" data-icon="pause"></button>
+          <button
+            type="button"
+            class="icon-button"
+            id="stage-full-screen"
+            data-icon="scale"
+          ></button>
+          <a class="icon-button" id="edit" data-icon="edit" aria-label="Edit" title="Edit"></a>
+        </div>
         <noscript
           ><p>
             GoL Banner simulates the Game of Life in your browser, so it needs JavaScript.
@@ -71,6 +89,7 @@
           <input type="number" id="jump-to" inputmode="numeric" min="0" max="0" required />
           <button type="submit" class="button">Go</button>
         </form>
+        <button type="button" class="button" id="full-screen" data-icon="scale">Full screen</button>
         <div class="shortcuts help for-mouse">
           <p id="shortcuts-title">Keys on the banner</p>
           <ul aria-labelledby="shortcuts-title">
@@ -341,6 +360,18 @@
             </div>
             <p class="help" id="zoom-help">Each dot covers 8, 4 or 2 cells of the Game of Life.</p>
           </fieldset>
+          <div role="group" aria-labelledby="alone-title" aria-describedby="alone-help">
+            <p class="label" id="alone-title">Banner on its own</p>
+            <div class="alone">
+              <a class="button" id="open-banner" data-icon="external">Open banner</a>
+              <button type="button" class="button" id="copy-embed" data-icon="code">
+                Copy embed code
+              </button>
+            </div>
+            <p class="help" id="alone-help">
+              Runs without the editor, for a spare screen or inside another website.
+            </p>
+          </div>
         </section>
       </form>
     </main>
