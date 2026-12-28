@@ -76,6 +76,52 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
   await expect(page).not.toHaveURL(/pixels=/);
 });
 
+test('takes undo and redo by keyboard, but leaves typing to the browser', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const redo = page.getByRole('button', { name: 'Redo' });
+  await message.fill('Hello Life!');
+  const board = page.locator('#board');
+  await board.press('Space');
+  await board.press('ArrowDown');
+  await board.press('Space');
+  const drawn = page.url();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page).not.toHaveURL(drawn);
+  await expect(page).toHaveURL(/pixels=/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page).not.toHaveURL(/pixels=/);
+  // One undo too many must not reach the browser, which would take back the typing.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(message).toHaveValue('Hello Life!');
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.keyboard.press('Control+y');
+  await expect(page).toHaveURL(drawn);
+  await expect(redo).toBeDisabled();
+
+  // An undo in the middle of a stroke would be lost under the rest of it.
+  await undo.click();
+  const box = await boardBox(page);
+  await page.mouse.move(box.x + 4, box.y + box.height - 4);
+  await page.mouse.down();
+  await expect(redo).toBeDisabled();
+  const stroke = page.url();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(page.url()).toBe(stroke);
+  await page.mouse.up();
+
+  await message.press('ControlOrMeta+z');
+  await expect(message).toHaveValue('Hello Life');
+  await expect(page).not.toHaveURL(/pixels=/);
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await message.press('x');
+  await expect(redo).toBeDisabled();
+});
+
 test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
   await page.goto('/#gap=10');
   await ready(page);

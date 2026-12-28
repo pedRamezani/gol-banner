@@ -100,8 +100,25 @@
           <div class="board-head">
             <h2 class="label" id="board-title">Pixels</h2>
             <div class="board-actions">
-              <button type="button" class="text-button" id="undo" data-icon="undo" disabled>
+              <button
+                type="button"
+                class="text-button"
+                id="undo"
+                data-icon="undo"
+                aria-keyshortcuts="Meta+Z Control+Z"
+                disabled
+              >
                 Undo
+              </button>
+              <button
+                type="button"
+                class="text-button"
+                id="redo"
+                data-icon="redo"
+                aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y"
+                disabled
+              >
+                Redo
               </button>
               <button type="button" class="text-button" id="reset" data-icon="reload" disabled>
                 Back to lettering

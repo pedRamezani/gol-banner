@@ -8,6 +8,7 @@ import image from '~icons/pixelarticons/image';
 import artwork from '~icons/pixelarticons/image-new';
 import pause from '~icons/pixelarticons/pause';
 import play from '~icons/pixelarticons/play';
+import redo from '~icons/pixelarticons/redo';
 import reload from '~icons/pixelarticons/reload';
 import undo from '~icons/pixelarticons/undo';
 
@@ -23,6 +24,7 @@ const ICONS = {
   image,
   pause,
   play,
+  redo,
   reload,
   undo,
 } as const;
