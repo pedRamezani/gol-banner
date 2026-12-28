@@ -8,6 +8,12 @@
       name="description"
       content="Type a message and get a working Game of Life machine that prints it, as a GIF, a video, a PNG or a pattern for Golly."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="GoL Banner: a Game of Life ticker for your own words" />
+    <meta
+      property="og:description"
+      content="Type a message and get a working Game of Life machine that prints it, as a GIF, a video, a PNG or a pattern for Golly."
+    />
     <meta name="theme-color" content="#d8b56d" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#342615" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -105,6 +111,7 @@
       </div>
 
       <div class="magnifier">
+        <button type="button" class="text-button" id="show-how">How it works</button>
         <p class="help for-mouse">
           Move over the banner to see its cells. Click to pin the magnifier.
         </p>
@@ -375,6 +382,67 @@
           </div>
         </section>
       </form>
+
+      <section class="how" aria-labelledby="how-it-works">
+        <div class="how-text">
+          <h2 id="how-it-works" tabindex="-1">How it works</h2>
+          <p>
+            The Game of Life is a grid of cells that are either alive or dead. Nobody plays it: two
+            rules, chosen by the mathematician John Conway in 1970, turn each generation of cells
+            into the next. They only look at the eight cells around a cell, its neighbours.
+          </p>
+          <ul>
+            <li>A living cell stays alive if it has two or three living neighbours.</li>
+            <li>A dead cell comes alive if it has exactly three.</li>
+          </ul>
+          <p>
+            All other cells are dead in the next generation. Under these rules some small shapes
+            travel across the grid, and others change them when they meet. The banner is a machine
+            made of such shapes. It gets a starting pattern, and the two rules do the rest.
+          </p>
+        </div>
+        <figure class="how-picture">
+          <div
+            id="diagram"
+            class="diagram"
+            role="img"
+            aria-label="The machine for one row of pixels, drawn cell by cell. A long, narrow loop of gliders runs from the lower left to the upper right. The copier is at its lower end. The launcher is to the right of the copier, and a line of spaceships leads from it to the eater at the far left."
+          ></div>
+          <figcaption class="help">
+            The machine for one row of pixels, with a short message and a short tape.
+          </figcaption>
+        </figure>
+        <div class="how-text">
+          <p>
+            Every row of pixels in your message has its own copy of this machine. In the lower half
+            of the banner the copies are upside down.
+          </p>
+          <ol>
+            <li>
+              <strong>Loop.</strong> The small shapes are gliders. Each one is a lit pixel of your
+              message, and a gap is a dark one. They fly up on the right, turn round at the top and
+              come down on the left.
+            </li>
+            <li>
+              <strong>Copier.</strong> It turns each glider that arrives into two. One goes up the
+              loop again, so the message repeats. The other flies on to the launcher.
+            </li>
+            <li><strong>Launcher.</strong> It turns that glider into a spaceship.</li>
+            <li>
+              <strong>Spaceships.</strong> They fly left in a line, the tape. The tapes of all rows
+              together show your message.
+            </li>
+            <li>
+              <strong>Eater.</strong> It ends the tape. It destroys each spaceship that hits it, and
+              is whole again before the next one comes.
+            </li>
+          </ol>
+          <p>
+            To find these parts in the banner, choose “Whole machine” under “Show” and look at it
+            with the magnifier.
+          </p>
+        </div>
+      </section>
     </main>
 
     <footer class="credits">

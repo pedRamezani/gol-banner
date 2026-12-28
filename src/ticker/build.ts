@@ -44,7 +44,7 @@ export interface Ticker {
 
 const MARGIN = 24;
 /** Text columns the machine and its gliders reach left of the first ship on the outer rows. */
-const MACHINE_COLUMNS = 3;
+export const MACHINE_COLUMNS = 3;
 /** Centres of the two galaxy columns, left of the eaters. */
 const GALAXY_OFFSETS = [-10, -29] as const;
 

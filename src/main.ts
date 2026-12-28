@@ -15,6 +15,7 @@ import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
+import { drawDiagram } from './ui/diagram';
 import { byId, copyText, radios } from './ui/dom';
 import { embedCode } from './ui/embed';
 import { Exports } from './ui/exports';
@@ -538,6 +539,12 @@ copyEmbed.addEventListener('click', () => {
   const title = settings.drawing ? 'Game of Life banner' : `Game of Life banner: ${settings.text}`;
   copyText(copyEmbed, () => embedCode(url, title, stage.picture), 'Copy embed code', 'code');
 });
+// Not a link, as the address after the # holds the settings.
+byId('show-how', HTMLButtonElement).addEventListener('click', () => {
+  const heading = byId('how-it-works', HTMLElement);
+  heading.scrollIntoView();
+  heading.focus({ preventScroll: true });
+});
 window.addEventListener('hashchange', () => {
   solo.linked = isBannerView(location.hash);
   const next = decodeSettings(location.hash);
@@ -551,6 +558,7 @@ window.addEventListener('hashchange', () => {
   update(next);
 });
 
+drawDiagram(byId('diagram', HTMLElement));
 syncControls();
 syncPlay();
 stage.setView(settings);
