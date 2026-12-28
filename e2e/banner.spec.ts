@@ -800,3 +800,16 @@ test('keeps a smaller banner in view that never covers the focused control', asy
   expect(bottom).toBeLessThan((page.viewportSize()?.height ?? 0) / 4);
   expect(await pageHeight()).toBe(before);
 });
+
+test('leads from the banner to how it works and keeps the settings', async ({ page }) => {
+  await page.goto('/#text=Hi&crop=tape');
+  const before = page.url();
+  await page.getByRole('button', { name: 'How it works' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+  expect(page.url()).toBe(before);
+  const picture = page.getByRole('img', { name: 'The machine for one row of pixels' });
+  for (const part of ['Loop', 'Copier', 'Launcher', 'Spaceships', 'Eater']) {
+    await expect(picture.getByText(part, { exact: true })).toBeVisible();
+  }
+});

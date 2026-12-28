@@ -15,6 +15,7 @@ import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
+import { drawDiagram } from './ui/diagram';
 import { byId, copyText, radios } from './ui/dom';
 import { Exports } from './ui/exports';
 import { placeIcons, setIcon } from './ui/icons';
@@ -512,12 +513,19 @@ const copyLink = byId('copy-link', HTMLButtonElement);
 copyLink.addEventListener('click', () => {
   copyText(copyLink, () => location.href, 'Copy link');
 });
+// Not a link, as the address after the # holds the settings.
+byId('show-how', HTMLButtonElement).addEventListener('click', () => {
+  const heading = byId('how-it-works', HTMLElement);
+  heading.scrollIntoView();
+  heading.focus({ preventScroll: true });
+});
 window.addEventListener('hashchange', () => {
   ownGap = null;
   undone = [];
   update(decodeSettings(location.hash));
 });
 
+drawDiagram(byId('diagram', HTMLElement));
 syncControls();
 syncPlay();
 stage.setView(settings);

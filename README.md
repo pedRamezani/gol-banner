@@ -59,6 +59,10 @@ under Settings, Pages, then add the repository variable `DEPLOY_PAGES` with the 
 needs a public repository or a paid GitHub plan, and the published site is public either way unless
 you are on Enterprise.
 
+Links to the site only get a preview picture (`public/preview.png`) if the build knows the full
+address of the site, as chat apps ignore relative ones. Set it for the build step:
+`SITE_URL=https://example.com/banner/ npm run build`.
+
 ## Credits
 
 Icons are [Pixelarticons](https://pixelarticons.com/) (MIT), bundled through Iconify at build time.
