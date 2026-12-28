@@ -8,6 +8,8 @@ Nothing is faked: the banner is a real Life pattern, simulated in the browser.
 
 ## How it works
 
+The site explains this with pictures on its own page, `how-it-works.html`. In short:
+
 Each text row is one copy of the same machine. Gliders circulate in a diagonal loop, one slot per
 text column; a glider in a slot is a lit pixel. Every turn, a copier sends one copy round again and
 turns the other into a lightweight spaceship, which flies left along the tape until an eater absorbs
@@ -30,6 +32,15 @@ it.
 | `src/render` | Zoomed-out drawing, GIF encoder, MP4 and WebM writers            |
 | `src/worker` | Simulation, GIF and video drawing, off the main thread           |
 | `src/ui`     | Banner with magnifier, pixel board, player, settings in the URL  |
+| `src/styles` | Colours, type sizes and spacing in `tokens.css`, and the styles  |
+
+The two pages, `index.html` and `how-it-works.html`, share their header, footer and `<head>`, which
+`site-shell.ts` puts in at build time. Links between them carry the settings after the `#`. The theme
+switch is stored in the browser and never in a link.
+
+A first visit starts in other colours than `DEFAULTS` in `src/ui/settings.ts`. Links leave out
+everything that has its default value, so changing a default would change banners that people have
+already shared.
 
 Videos come from the browser's own encoder (WebCodecs): H.264 in MP4 where it can, VP9 in WebM
 otherwise, and no button where it can do neither. They have the same frame times as the GIF, and are
@@ -72,7 +83,8 @@ address of the site, as chat apps ignore relative ones. Set it for the build ste
 
 ## Credits
 
-Icons are [Pixelarticons](https://pixelarticons.com/) (MIT), bundled through Iconify at build time.
+The typefaces are Golos Text and Pixelify Sans (both OFL), bundled from Fontsource. Icons are
+[Pixelarticons](https://pixelarticons.com/) (MIT), bundled through Iconify at build time.
 
 The machine parts in `src/ticker/machine.ts` and the artwork in `src/ticker/golly.ts` are derived
 from `golly-ticker.rle`, which ships with Golly: GollyTicker-Take4 by Brice Due (2005), modified by
