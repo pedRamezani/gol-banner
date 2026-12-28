@@ -25,6 +25,9 @@ export class Board {
   /** Where the pointer was last seen in this stroke, which can be off the board. */
   #last: Point = this.#cursor;
 
+  /** What to show once the stroke ends. A resize during it would move the squares. */
+  #pending: Bitmap | null = null;
+
   constructor(bitmap: Bitmap, listeners: Listeners) {
     this.#bitmap = bitmap;
     this.#listeners = listeners;
@@ -46,7 +49,9 @@ export class Board {
       this.#last = point;
     });
     const endStroke = (): void => {
+      if (this.#placing === null) return;
       this.#placing = null;
+      this.setBitmap(this.#pending ?? this.#bitmap);
     };
     this.#canvas.addEventListener('pointerup', endStroke);
     this.#canvas.addEventListener('pointercancel', endStroke);
@@ -68,7 +73,13 @@ export class Board {
     }).observe(this.#scroller);
   }
 
+  /** Show another bitmap. During a stroke this waits until the pointer is released. */
   setBitmap(bitmap: Bitmap): void {
+    if (this.#placing !== null) {
+      this.#pending = bitmap;
+      return;
+    }
+    this.#pending = null;
     this.#bitmap = bitmap;
     this.#cursor = {
       column: Math.min(this.#cursor.column, bitmap.columns - 1),
@@ -142,8 +153,10 @@ export class Board {
 
   #draw(): void {
     const { columns, rows } = this.#bitmap;
-    const fit = Math.floor(this.#scroller.clientWidth / columns);
-    this.#cell = Math.min(MAX_CELL, Math.max(MIN_CELL, fit));
+    if (this.#placing === null) {
+      const fit = Math.floor(this.#scroller.clientWidth / columns);
+      this.#cell = Math.min(MAX_CELL, Math.max(MIN_CELL, fit));
+    }
     const cell = this.#cell;
     const ratio = devicePixelRatio;
     const width = columns * cell;

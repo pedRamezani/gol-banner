@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
+import { getPixel, type Bitmap } from '../src/ticker/bitmap';
+import { decodeSettings } from '../src/ui/settings';
 
 async function ready(page: Page): Promise<void> {
   await expect(page.locator('#save-gif')).toBeEnabled({ timeout: 20_000 });
@@ -8,6 +10,19 @@ async function ready(page: Page): Promise<void> {
 
 async function contents(download: Download): Promise<Buffer> {
   return readFile(await download.path());
+}
+
+/** The drawing in the link, or null while the page prints the text. */
+function drawing(page: Page): Bitmap | null {
+  return decodeSettings(new URL(page.url()).hash).drawing;
+}
+
+async function boardBox(page: Page): Promise<Record<'x' | 'y' | 'width' | 'height', number>> {
+  const board = page.locator('#board');
+  await board.scrollIntoViewIfNeeded();
+  const box = await board.boundingBox();
+  if (!box) throw new Error('The board is not on the page');
+  return box;
 }
 
 test.beforeEach(({ page }) => {
@@ -64,6 +79,37 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   const position = { x: 4, y: 4 };
   await (isMobile ? board.tap({ position }) : board.click({ position }));
   await expect(page).toHaveURL(/pixels=/);
+});
+
+test('keeps the board still during a stroke and fills every square on the way', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await ready(page);
+  const box = await boardBox(page);
+  const cell = box.height / 10;
+  const last = Math.round(box.width / cell) - 1;
+  const y = box.y + cell * 9.5;
+
+  await page.mouse.move(box.x + cell / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - cell / 2, y);
+  expect((await boardBox(page)).width).toBe(box.width);
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.up();
+
+  await expect.poll(async () => (await boardBox(page)).width).not.toBe(box.width);
+  const drawn = drawing(page);
+  expect(drawn).not.toBeNull();
+  if (!drawn) return;
+  for (let column = 0; column <= last; column++) {
+    expect(getPixel(drawn, column, 9), `column ${String(column)}`).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page).not.toHaveURL(/pixels=/);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
 test('pauses and seeks', async ({ page }) => {
