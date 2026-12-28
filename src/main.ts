@@ -19,7 +19,8 @@ import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
-import { Player } from './ui/player';
+import { loopOf, Player } from './ui/player';
+import { Replay } from './ui/replay';
 import {
   decodeSettings,
   encodeSettings,
@@ -45,8 +46,11 @@ const gapValue = byId('gap-value', HTMLElement);
 const tape = byId('tape', HTMLInputElement);
 const tapeValue = byId('tape-value', HTMLElement);
 const galaxies = byId('galaxies', HTMLInputElement);
+const banner = byId('banner', HTMLCanvasElement);
 const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
+const jump = byId('jump', HTMLFormElement);
+const jumpTo = byId('jump-to', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
 const undo = byId('undo', HTMLButtonElement);
 const redo = byId('redo', HTMLButtonElement);
@@ -92,7 +96,8 @@ const paperPicker = new ColorPicker(byId('paper', HTMLElement), 'Background', (b
 });
 
 const stage = new Stage(settings);
-const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showFrame);
+const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showPosition);
+const replay = new Replay();
 const board = new Board(message(settings).bitmap, {
   onStroke: remember,
   onChange: (drawing) => {
@@ -104,9 +109,10 @@ const simulation = new Simulation({
   onProgress: (next) => {
     run = next;
     player.setProgress(next.frames.length, next.plan);
-    seek.max = String(next.plan.frames - 1);
+    seek.max = String(loopOf(next.plan) - 1);
+    jumpTo.max = seek.max;
     syncDownloads();
-    showFrame();
+    showPosition();
   },
   onFail: () => {
     exportStatus.textContent = 'The simulation stopped. Reload the page to start it again.';
@@ -280,16 +286,18 @@ function printLettering(patch: Partial<Settings> = {}): void {
   update({ gap: restored, ...patch, drawing: null });
 }
 
-function showFrame(): void {
+function showPosition(): void {
   if (!run) return;
   const { frames } = run;
+  const cells = replay.cellsAt(run, player.generation);
   // While a paused position is still on its way, the picture stays as it is. Only a
   // different machine shows its latest frame at once.
-  if (player.frame < frames.length || !shown || !isSameMachine(run, shown)) {
-    stage.show(run, Math.min(player.frame, frames.length - 1));
+  const picture = cells ?? (shown && isSameMachine(run, shown) ? undefined : frames.at(-1));
+  if (picture) {
+    stage.show(run, picture);
     shown = run;
   }
-  showPosition(run);
+  syncPosition(run, cells?.length ?? 0);
 }
 
 function isSameMachine(a: Run, b: Run): boolean {
@@ -302,19 +310,41 @@ function isSameMachine(a: Run, b: Run): boolean {
   );
 }
 
-function showPosition({ plan, frames }: Run): void {
-  seek.value = String(player.frame);
-  const loop = plan.columns * PERIOD;
-  const cells = frames[player.frame]?.length ?? 0;
-  readout.textContent =
-    frames.length < plan.frames
-      ? `Simulating ${number.format(frames.length * plan.step)} of ${number.format(loop)} generations`
-      : `Generation ${number.format(player.frame * plan.step)} of ${number.format(loop)}, ${number.format(cells)} cells`;
+function syncPosition({ plan, frames }: Run, cells: number): void {
+  const loop = number.format(loopOf(plan));
+  const position = `Generation ${number.format(player.generation)} of ${loop}`;
+  const simulating = frames.length < plan.frames;
+  const focused = document.activeElement === seek;
+  seek.value = String(player.generation);
+  // Screen readers may read out every change of the slider in focus and of the readout. So
+  // the slider only follows playback while it is elsewhere, and the readout stays quiet
+  // where it would interrupt or repeat what the slider says.
+  if (!player.playing || !focused) seek.setAttribute('aria-valuetext', position);
+  readout.ariaLive = player.playing || simulating || focused ? 'off' : 'polite';
+  readout.textContent = simulating
+    ? `Simulating ${number.format(frames.length * plan.step)} of ${loop} generations`
+    : `${position}, ${number.format(cells)} cells`;
 }
 
 function syncPlay(): void {
   if (player.playing) setIcon(play, 'pause', 'Pause');
   else setIcon(play, 'play', 'Play');
+}
+
+function togglePlay(): void {
+  player.playing = !player.playing;
+  syncPlay();
+  showPosition();
+}
+
+function pause(): void {
+  player.playing = false;
+  syncPlay();
+}
+
+function stepBy(generations: number): void {
+  pause();
+  player.stepBy(generations);
 }
 
 function filename(extension: string): string {
@@ -415,7 +445,11 @@ document.addEventListener('keydown', (event) => {
   const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
   if (!(event.metaKey || event.ctrlKey) || event.altKey || (key !== 'z' && !isRedo)) return;
   // Text fields have their own undo.
-  if (event.target instanceof HTMLInputElement && event.target.matches('[type="text"]')) return;
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.matches('[type="text"], [type="number"]')
+  )
+    return;
   if (history.length + undone.length === 0) return;
   // The browser would undo typing in the message from here, and that replaces the pixels.
   event.preventDefault();
@@ -431,14 +465,45 @@ byId('golly', HTMLButtonElement).addEventListener('click', () => {
   update({ drawing: GOLLY_ARTWORK, gap: 4 });
 });
 
-play.addEventListener('click', () => {
-  player.playing = !player.playing;
-  syncPlay();
+play.addEventListener('click', togglePlay);
+banner.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === ' ') {
+    // Also for a key held down, which would scroll the page.
+    event.preventDefault();
+    if (!event.repeat) togglePlay();
+  }
+  if (event.key === ',') stepBy(-1);
+  if (event.key === '.') stepBy(1);
 });
+// A drag covers many generations, so it goes from frame to frame, which needs no simulation.
+let dragging = false;
+seek.addEventListener('pointerdown', () => {
+  dragging = true;
+});
+for (const type of ['change', 'keydown'] as const) {
+  seek.addEventListener(type, () => {
+    dragging = false;
+  });
+}
 seek.addEventListener('input', () => {
-  player.playing = false;
-  syncPlay();
-  player.seek(seek.valueAsNumber);
+  pause();
+  const step = dragging && run ? run.plan.step : 1;
+  const last = run ? loopOf(run.plan) - step : 0;
+  player.seek(Math.min(Math.round(seek.valueAsNumber / step) * step, last));
+});
+for (const [id, generations] of [
+  ['step-back', -1],
+  ['step-forward', 1],
+] as const) {
+  byId(id, HTMLButtonElement).addEventListener('click', () => {
+    stepBy(generations);
+  });
+}
+jump.addEventListener('submit', (event) => {
+  event.preventDefault();
+  pause();
+  player.seek(jumpTo.valueAsNumber);
 });
 
 saveGif?.addEventListener('click', () => {

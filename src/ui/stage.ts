@@ -82,9 +82,9 @@ export class Stage {
     this.draw();
   }
 
-  show(run: Run, frame: number): void {
+  show(run: Run, cells: Uint32Array): void {
     this.#run = run;
-    this.#cells = run.frames[frame] ?? this.#cells;
+    this.#cells = cells;
     this.draw();
   }
 

@@ -32,6 +32,13 @@ export class Field {
     this.#nextLast = this.#last.slice();
   }
 
+  /** A field with these live cells, given as `cells()` returns them. */
+  static from(cells: Uint32Array, width: number, height: number): Field {
+    const field = new Field(width, height);
+    for (const cell of cells) field.set(cell % width, Math.floor(cell / width));
+    return field;
+  }
+
   set(x: number, y: number): void {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
       throw new RangeError(`Cell ${String(x)},${String(y)} is outside the field`);

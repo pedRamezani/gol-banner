@@ -5,6 +5,8 @@ import up from '~icons/pixelarticons/arrow-up';
 import arrows from '~icons/pixelarticons/arrows-horizontal';
 import check from '~icons/pixelarticons/check';
 import chevron from '~icons/pixelarticons/chevron-down';
+import back from '~icons/pixelarticons/chevron-left';
+import forward from '~icons/pixelarticons/chevron-right';
 import copy from '~icons/pixelarticons/copy';
 import download from '~icons/pixelarticons/download';
 import grid from '~icons/pixelarticons/grid-3x3';
@@ -21,11 +23,13 @@ import undo from '~icons/pixelarticons/undo';
 const ICONS = {
   arrows,
   artwork,
+  back,
   check,
   chevron,
   copy,
   down,
   download,
+  forward,
   grid,
   image,
   left,
