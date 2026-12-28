@@ -253,11 +253,18 @@ function isSameMachine(a: Run, b: Run): boolean {
 
 function syncPosition({ plan, frames }: Run, cells: number): void {
   const loop = number.format(loopOf(plan));
+  const position = `Generation ${number.format(player.generation)} of ${loop}`;
+  const simulating = frames.length < plan.frames;
+  const focused = document.activeElement === seek;
   seek.value = String(player.generation);
-  readout.textContent =
-    frames.length < plan.frames
-      ? `Simulating ${number.format(frames.length * plan.step)} of ${loop} generations`
-      : `Generation ${number.format(player.generation)} of ${loop}, ${number.format(cells)} cells`;
+  // Screen readers may read out every change of the slider in focus and of the readout. So
+  // the slider only follows playback while it is elsewhere, and the readout stays quiet
+  // where it would interrupt or repeat what the slider says.
+  if (!player.playing || !focused) seek.setAttribute('aria-valuetext', position);
+  readout.ariaLive = player.playing || simulating || focused ? 'off' : 'polite';
+  readout.textContent = simulating
+    ? `Simulating ${number.format(frames.length * plan.step)} of ${loop} generations`
+    : `${position}, ${number.format(cells)} cells`;
 }
 
 function syncPlay(): void {
@@ -363,6 +370,7 @@ byId('golly', HTMLButtonElement).addEventListener('click', () => {
 play.addEventListener('click', () => {
   player.playing = !player.playing;
   syncPlay();
+  showPosition();
 });
 // A drag covers many generations, so it goes from frame to frame, which needs no simulation.
 let dragging = false;

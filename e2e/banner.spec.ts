@@ -236,6 +236,30 @@ test('steps through single generations and saves the one on show', async ({ page
   await expect(readout).toContainText('Generation 100 of');
 });
 
+test('names the generation on the timeline without announcing playback', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const seek = page.locator('#seek');
+  const readout = page.locator('#readout');
+  await expect(readout).toHaveAttribute('aria-live', 'off');
+  await page.locator('#jump-to').fill('100');
+  await page.keyboard.press('Enter');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 100 of 966');
+  await expect(readout).toHaveAttribute('aria-live', 'polite');
+  await seek.press('ArrowRight');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 101 of 966');
+
+  // Focus stays on the slider while it plays, so its text has to hold still.
+  await page.locator('#play').evaluate((button: HTMLButtonElement) => {
+    button.click();
+  });
+  await expect.poll(async () => seek.inputValue()).not.toBe('101');
+  await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 101 of 966');
+  await page.locator('#play').click();
+  const value = await seek.inputValue();
+  await expect(seek).toHaveAttribute('aria-valuetext', `Generation ${value} of 966`);
+});
+
 test('keeps a paused position when the speed or the lettering changes', async ({ page }) => {
   test.slow(); // It simulates five loops.
   const position = async (): Promise<{ at: number; loop: number }> => {
