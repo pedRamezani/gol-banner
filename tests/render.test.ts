@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hsvToHex, normalizeHex, parseHexColor, rgbToHsv } from '../src/render/color';
 import { encodeGif } from '../src/render/gif';
 import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster';
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from '../src/ui/settings';
@@ -152,5 +153,29 @@ describe('settings in the URL', () => {
     const broken = '#type=x&gap=-4&tape=9999&zoom=7&cells=zz&pixels=9999.1';
     expect(decodeSettings(broken)).toEqual({ ...DEFAULTS, tapeColumns: 160 });
     expect(decodeSettings('#pixels=5.zz').drawing).toBeNull();
+  });
+});
+
+describe('colours', () => {
+  it('survives the trip through hue, saturation and value', () => {
+    const steps = ['00', '15', '33', '80', 'c8', 'ff'];
+    for (const r of steps) {
+      for (const g of steps) {
+        for (const b of steps) {
+          const color = `#${r}${g}${b}`;
+          expect(hsvToHex(rgbToHsv(parseHexColor(color)))).toBe(color);
+        }
+      }
+    }
+  });
+
+  it('reads the hex values people type', () => {
+    expect(['#ABC', 'abcdef', ' #012345 ', '12', 'zzzzzz'].map(normalizeHex)).toEqual([
+      '#aabbcc',
+      '#abcdef',
+      '#012345',
+      null,
+      null,
+    ]);
   });
 });

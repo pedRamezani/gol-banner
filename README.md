@@ -21,13 +21,13 @@ it.
   tests check that every cell is back in place after one turn. The galaxies at the end are the one
   exception: they have period 8, so their pose can jump when the GIF restarts.
 
-| Folder       | Contents                                                        |
-| ------------ | --------------------------------------------------------------- |
-| `src/life`   | Bit-packed Life simulation, RLE                                 |
-| `src/ticker` | Fonts, bitmaps, the machine parts and how they are assembled    |
-| `src/render` | Zoomed-out drawing, GIF encoder                                 |
-| `src/worker` | Simulation and GIF drawing, off the main thread                 |
-| `src/ui`     | Banner with magnifier, pixel board, player, settings in the URL |
+| Folder       | Contents                                                         |
+| ------------ | ---------------------------------------------------------------- |
+| `src/life`   | Bit-packed Life simulation, RLE                                  |
+| `src/ticker` | Lettering, bitmaps, the machine parts and how they are assembled |
+| `src/render` | Zoomed-out drawing, GIF encoder                                  |
+| `src/worker` | Simulation and GIF drawing, off the main thread                  |
+| `src/ui`     | Banner with magnifier, pixel board, player, settings in the URL  |
 
 ## Development
 
@@ -54,6 +54,8 @@ needs a public repository or a paid GitHub plan, and the published site is publi
 you are on Enterprise.
 
 ## Credits
+
+Icons are [Pixelarticons](https://pixelarticons.com/) (MIT), bundled through Iconify at build time.
 
 The machine parts in `src/ticker/machine.ts` and the artwork in `src/ticker/golly.ts` are derived
 from `golly-ticker.rle`, which ships with Golly: GollyTicker-Take4 by Brice Due (2005), modified by

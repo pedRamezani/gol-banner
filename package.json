@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@iconify-json/pixelarticons": "^1.2.10",
     "@playwright/test": "^1.66.1",
     "@types/node": "^20.19.43",
     "eslint": "^10.17.0",
@@ -27,6 +28,7 @@
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
+    "unplugin-icons": "^24.0.1",
     "vite": "^8.4.6",
     "vitest": "^4.1.12"
   },

@@ -14,15 +14,29 @@ function print(bitmap: Bitmap): string[] {
 
 describe('setText', () => {
   it('draws letters the right way up', () => {
-    expect(print(setText('Fi', 'light'))).toEqual([
-      '#####..#.',
-      '#........',
-      '#.....##.',
-      '####...#.',
-      '#......#.',
-      '#......#.',
-      '#.....###',
+    expect(print(setText('Fc', 'light'))).toEqual([
+      '#####.....',
+      '#.........',
+      '#......##.',
+      '####..#..#',
+      '#.....#...',
+      '#.....#..#',
+      '#......##.',
     ]);
+  });
+
+  it.each(LETTERINGS)('draws every %s character in its own shape', (lettering) => {
+    const shapes = new Map<string, string>();
+    for (let code = 0x21; code < 0x7f; code++) {
+      const char = String.fromCharCode(code);
+      const shape = print(setText(char, lettering)).join('\n');
+      expect(shapes.get(shape), `has the same shape as ${char}`).toBeUndefined();
+      shapes.set(shape, char);
+    }
+  });
+
+  it.each(['tall', 'bold'] as const)('keeps the legs of m and w apart in %s', (lettering) => {
+    for (const char of 'mwMW') expect(print(setText(char, lettering))).toContain('##.#.##');
   });
 
   it('has a glyph for every printable character in every lettering', () => {

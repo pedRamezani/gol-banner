@@ -17,7 +17,7 @@
     <header class="bar">
       <h1>GoL Banner</h1>
       <p class="tagline">Your words, printed by a machine that runs on Conway’s Game of Life.</p>
-      <button type="button" class="button" id="copy-link">Copy link</button>
+      <button type="button" class="button" id="copy-link" data-icon="copy">Copy link</button>
     </header>
 
     <main>
@@ -39,7 +39,7 @@
       </section>
 
       <div class="transport">
-        <button type="button" class="button" id="play">Pause</button>
+        <button type="button" class="button" id="play" data-icon="pause">Pause</button>
         <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position in the loop" />
         <output id="readout" class="readout" for="seek"></output>
       </div>
@@ -78,11 +78,15 @@
           <div class="board-head">
             <h2 class="label" id="board-title">Pixels</h2>
             <div class="board-actions">
-              <button type="button" class="text-button" id="undo" disabled>Undo</button>
-              <button type="button" class="text-button" id="reset" disabled>
+              <button type="button" class="text-button" id="undo" data-icon="undo" disabled>
+                Undo
+              </button>
+              <button type="button" class="text-button" id="reset" data-icon="reload" disabled>
                 Back to lettering
               </button>
-              <button type="button" class="text-button" id="golly">Load Golly’s banner</button>
+              <button type="button" class="text-button" id="golly" data-icon="artwork">
+                Load Golly’s banner
+              </button>
             </div>
           </div>
           <div class="board-scroller" id="board-scroller">
@@ -102,13 +106,28 @@
 
         <section class="output" aria-label="Picture and downloads">
           <div class="downloads">
-            <button type="button" class="button primary" id="save-gif" disabled>
+            <button
+              type="button"
+              class="button primary"
+              id="save-gif"
+              data-icon="download"
+              disabled
+            >
               Download GIF
             </button>
-            <button type="button" class="button" id="save-png" disabled>PNG</button>
-            <button type="button" class="button" id="save-rle" disabled>RLE for Golly</button>
+            <button type="button" class="button" id="save-png" data-icon="image" disabled>
+              PNG
+            </button>
+            <button type="button" class="button" id="save-rle" data-icon="grid" disabled>
+              RLE for Golly
+            </button>
           </div>
           <p class="help" id="export-status" role="status"></p>
+          <div class="colors">
+            <div class="color" id="cells"></div>
+            <div class="color" id="paper"></div>
+            <button type="button" class="text-button" id="swap" data-icon="arrows">Swap</button>
+          </div>
 
           <fieldset class="choice">
             <legend class="label">Show</legend>
@@ -148,14 +167,9 @@
             <label class="label" for="tape">Tape length</label>
             <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
           </div>
-          <div class="colors">
-            <label class="color"><input type="color" id="cells" /><span>Cells</span></label>
-            <label class="color"><input type="color" id="paper" /><span>Background</span></label>
-            <button type="button" class="text-button" id="swap">Swap</button>
-            <label class="check"
-              ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
-            >
-          </div>
+          <label class="check"
+            ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
+          >
         </section>
       </form>
     </main>

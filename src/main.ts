@@ -1,6 +1,5 @@
 import '@fontsource-variable/golos-text';
 import { encodeRle } from './life/rle';
-import { isHexColor } from './render/color';
 import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
 import { LETTERINGS, setText, unsupportedCharacters } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
@@ -8,7 +7,9 @@ import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, type LoopPlan } from './ticker/plan';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
+import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
+import { placeIcons, setIcon } from './ui/icons';
 import { FRAME_DELAY, Player } from './ui/player';
 import { decodeSettings, encodeSettings, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
@@ -23,8 +24,6 @@ const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
 const tape = byId('tape', HTMLInputElement);
 const galaxies = byId('galaxies', HTMLInputElement);
-const cellsColor = byId('cells', HTMLInputElement);
-const paperColor = byId('paper', HTMLInputElement);
 const play = byId('play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
@@ -38,6 +37,14 @@ let settings = decodeSettings(location.hash);
 let run: Run | null = null;
 let rebuildTimer = 0;
 const history: Settings[] = [];
+
+placeIcons();
+const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
+  update({ palette: { ...settings.palette, cells } });
+});
+const paperPicker = new ColorPicker(byId('paper', HTMLElement), 'Background', (background) => {
+  update({ palette: { ...settings.palette, background } });
+});
 
 const stage = new Stage(settings);
 const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showFrame);
@@ -95,8 +102,8 @@ function syncControls(): void {
   gap.value = String(settings.gap);
   tape.value = String(settings.tapeColumns);
   galaxies.checked = settings.galaxies;
-  cellsColor.value = settings.palette.cells;
-  paperColor.value = settings.palette.background;
+  cellsPicker.setValue(settings.palette.cells);
+  paperPicker.setValue(settings.palette.background);
   const chosen: Readonly<Record<string, string>> = {
     lettering: settings.lettering,
     crop: settings.crop,
@@ -139,7 +146,8 @@ function showFrame(): void {
 }
 
 function syncPlay(): void {
-  play.textContent = player.playing ? 'Pause' : 'Play';
+  if (player.playing) setIcon(play, 'pause', 'Pause');
+  else setIcon(play, 'play', 'Play');
 }
 
 function filename(extension: string): string {
@@ -192,12 +200,6 @@ tape.addEventListener('input', () => {
 galaxies.addEventListener('change', () => {
   update({ galaxies: galaxies.checked });
 });
-for (const input of [cellsColor, paperColor]) {
-  input.addEventListener('input', () => {
-    if (!isHexColor(cellsColor.value) || !isHexColor(paperColor.value)) return;
-    update({ palette: { cells: cellsColor.value, background: paperColor.value } });
-  });
-}
 byId('swap', HTMLButtonElement).addEventListener('click', () => {
   const { cells, background } = settings.palette;
   update({ palette: { cells: background, background: cells } });
@@ -273,18 +275,18 @@ saveRle?.addEventListener('click', () => {
 
 const copyLink = byId('copy-link', HTMLButtonElement);
 copyLink.addEventListener('click', () => {
-  const restore = (label: string): void => {
-    copyLink.textContent = label;
+  const report = (icon: 'check' | 'copy', label: string): void => {
+    setIcon(copyLink, icon, label);
     setTimeout(() => {
-      copyLink.textContent = 'Copy link';
+      setIcon(copyLink, 'copy', 'Copy link');
     }, 1600);
   };
   navigator.clipboard.writeText(location.href).then(
     () => {
-      restore('Copied');
+      report('check', 'Copied');
     },
     () => {
-      restore('Copy failed');
+      report('copy', 'Copy failed');
     },
   );
 });

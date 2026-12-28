@@ -10,6 +10,7 @@
   --color-accent: oklch(21% 0.014 255);
   --color-accent-ink: oklch(97.5% 0.006 95);
   --color-shell: oklch(97.5% 0.006 95);
+  --color-shade: oklch(21% 0.014 255 / 45%);
   --color-focus: oklch(38% 0.15 262);
   --color-error: oklch(42% 0.17 27);
 
@@ -32,10 +33,12 @@
 
   --control: 40px;
   --loupe: 200px;
+  --picker: 280px;
   --stage: clamp(200px, 40dvh, 360px);
   --container: 1440px;
   --gutter: 40px;
   --radius: 6px;
+  --radius-inner: 3px;
   --radius-round: 999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;

@@ -95,3 +95,27 @@ test('never scrolls sideways', async ({ page }) => {
     expect(overflow, `at ${String(width)} pixels`).toBeLessThanOrEqual(0);
   }
 });
+
+test('picks colours from swatches, the shade field and a hex value', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const trigger = page.getByRole('button', { name: 'Background', exact: true });
+  const panel = page.getByRole('dialog', { name: 'Background colour' });
+  await trigger.click();
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await panel.getByRole('button', { name: 'Navy' }).click();
+  await expect(page).toHaveURL(/paper=152a52/);
+  await expect(panel.getByRole('button', { name: 'Navy' })).toHaveAttribute('aria-pressed', 'true');
+
+  await panel.getByRole('slider', { name: 'Shade' }).press('ArrowUp');
+  await expect(page).not.toHaveURL(/paper=152a52/);
+
+  const hex = panel.getByLabel('Hex');
+  await hex.fill('nope');
+  await hex.press('Tab');
+  await expect(panel.getByText('Use hex digits')).toBeVisible();
+  await hex.fill('#D8B56D');
+  await expect(page).toHaveURL(/paper=d8b56d/);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});

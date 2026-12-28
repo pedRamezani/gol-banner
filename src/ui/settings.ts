@@ -9,7 +9,7 @@ export const GAP = { min: 2, max: 24 } as const;
 export const TAPE = { min: 30, max: 160 } as const;
 export const ZOOMS = [8, 4, 2] as const;
 export const SCALES = [1, 2, 3] as const;
-export const MAX_DRAWING = { columns: 260, rows: 16 } as const;
+export const MAX_DRAWING = { columns: 330, rows: 16 } as const;
 
 export interface Settings {
   readonly text: string;
