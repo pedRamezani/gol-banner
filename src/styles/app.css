@@ -652,6 +652,77 @@ input[type='range'] {
   color: var(--color-error);
 }
 
+/* How it works */
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: var(--space-md) var(--space-xl);
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-xl) var(--gutter);
+}
+.how h2 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.how-text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+}
+.how-text :is(ul, ol) {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 65ch;
+  margin: 0;
+  padding-inline-start: var(--space-lg);
+}
+.how-text strong {
+  font-weight: 600;
+}
+.how-picture {
+  grid-area: 1 / 2 / span 2;
+  min-width: 0;
+  margin: 0;
+}
+.how-picture figcaption {
+  margin-block-start: var(--space-sm);
+}
+.diagram {
+  position: relative;
+  aspect-ratio: 206 / 194;
+}
+.diagram svg {
+  display: block;
+  inline-size: 100%;
+}
+.diagram .cells {
+  fill: var(--color-ink);
+}
+.diagram :is(.part, .arrows) {
+  fill: none;
+  stroke: var(--color-muted);
+  vector-effect: non-scaling-stroke;
+}
+.diagram .part {
+  stroke-dasharray: 4 4;
+}
+.diagram span {
+  position: absolute;
+  translate: 0 -50%;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.diagram .middle {
+  translate: -50% -50%;
+}
+.diagram .right {
+  translate: -100% -50%;
+}
+
 .credits {
   display: grid;
   gap: var(--space-xs);
@@ -663,8 +734,12 @@ input[type='range'] {
 }
 
 @media (max-width: 60rem) {
-  .desk {
+  .desk,
+  .how {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .how-picture {
+    grid-area: auto;
   }
 }
 @media (max-width: 40rem) {
