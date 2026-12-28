@@ -139,3 +139,49 @@ test('fills the room it has at any tape length', async ({ page }) => {
     expect(filled, `with ${String(tape)} columns`).toBeLessThan(1.01);
   }
 });
+
+test('pins the magnifier by pointer and changes its zoom', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  await expect(page.getByText('Tap the banner')).toBeVisible({ visible: isMobile });
+  await expect(page.getByText('Move over the banner')).toBeVisible({ visible: !isMobile });
+  const banner = page.locator('#banner');
+  const loupe = page.locator('#loupe');
+  const pin = page.getByLabel('Pin magnifier');
+  const press = (): Promise<void> => (isMobile ? banner.tap() : banner.click());
+  await press();
+  await expect(pin).toBeChecked();
+  await page.getByLabel('Close', { exact: true }).check();
+  await expect(loupe).toBeVisible();
+  await press();
+  await expect(pin).not.toBeChecked();
+  await expect(loupe).toBeHidden();
+});
+
+test('works the magnifier by keyboard alone', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const banner = page.locator('#banner');
+  const loupe = page.locator('#loupe');
+  const pin = page.getByLabel('Pin magnifier');
+  await banner.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(loupe).toBeVisible();
+  await page.keyboard.press('+');
+  await expect(page.getByLabel('Close', { exact: true })).toBeChecked();
+  await banner.blur();
+  await expect(loupe).toBeHidden();
+
+  await banner.focus();
+  await page.keyboard.press('Enter');
+  await expect(pin).toBeChecked();
+  await banner.blur();
+  await expect(loupe).toBeVisible();
+  await banner.focus();
+  await page.keyboard.press('Escape');
+  await expect(loupe).toBeHidden();
+  await expect(pin).not.toBeChecked();
+
+  await pin.press('Space');
+  await expect(loupe).toBeVisible();
+});
