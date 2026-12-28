@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeRle, encodeRle } from '../src/life/rle';
 import { getPixel, inkWidth, resizeColumns, type Bitmap } from '../src/ticker/bitmap';
-import { LETTERINGS, letteringRows, setText, unsupportedCharacters } from '../src/ticker/font';
+import { LETTERINGS, letteringRows, setText, substitutions } from '../src/ticker/font';
 import { PERIOD } from '../src/ticker/machine';
 import { planLoop, SPEEDS } from '../src/ticker/plan';
 import { randomBitmap, randomSource } from './random';
@@ -41,7 +41,7 @@ describe('setText', () => {
 
   it('has a glyph for every printable character in every lettering', () => {
     const all = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
-    expect(unsupportedCharacters(all)).toEqual([]);
+    expect(substitutions(all).size).toBe(0);
     for (const lettering of LETTERINGS) {
       expect(setText(all, lettering).rows).toBe(letteringRows(lettering));
       for (const char of all.trim()) expect(inkWidth(setText(char, lettering))).toBeGreaterThan(0);
@@ -50,8 +50,27 @@ describe('setText', () => {
 
   it('drops accents and marks what it cannot draw', () => {
     expect(setText('é', 'bold')).toEqual(setText('e', 'bold'));
-    expect(unsupportedCharacters('a漢b漢')).toEqual(['漢']);
     expect(setText('漢', 'bold')).toEqual(setText('?', 'bold'));
+  });
+
+  it('reports what prints as something else, by the character that was typed', () => {
+    const found = (text: string): [string, string][] => [...substitutions(text)];
+    expect(found('Üñéé')).toEqual([
+      ['Ü', 'U'],
+      ['ñ', 'n'],
+      ['é', 'e'],
+    ]);
+    expect(found('e\u0301')).toEqual([['e\u0301', 'e']]);
+    expect(found('ﬁＡ')).toEqual([
+      ['ﬁ', 'fi'],
+      ['Ａ', 'A'],
+    ]);
+    expect(found('a漢b漢ß')).toEqual([
+      ['漢', '?'],
+      ['ß', '?'],
+    ]);
+    expect(found('한')).toEqual([['한', '???']]);
+    expect(found('Why?\u00a0Hi')).toEqual([]);
   });
 
   it('accepts an empty message', () => {

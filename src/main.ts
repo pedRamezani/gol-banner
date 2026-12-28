@@ -1,7 +1,7 @@
 import '@fontsource-variable/golos-text';
 import { encodeRle } from './life/rle';
 import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
-import { LETTERINGS, setText, unsupportedCharacters } from './ticker/font';
+import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, type LoopPlan } from './ticker/plan';
@@ -150,8 +150,20 @@ function describeText(): string {
   if (settings.drawing)
     return 'Printing your own pixels. Typing or changing the lettering replaces them.';
   if (isEmpty()) return 'Type something to put ships on the tape.';
-  const missing = unsupportedCharacters(settings.text);
-  if (missing.length > 0) return `No pixels for ${missing.join(' ')} yet, so it prints as “?”.`;
+  const notes: string[] = [];
+  const replaced = [...substitutions(settings.text)];
+  const missing = replaced.filter(([, printed]) => /^\?+$/.test(printed)).map(([char]) => char);
+  const changed = replaced.filter(([char]) => !missing.includes(char));
+  if (changed.length > 0) {
+    const from = changed.map(([char]) => char).join(' ');
+    const to = changed.map(([, printed]) => printed).join(' ');
+    notes.push(`${from} ${changed.length > 1 ? 'print' : 'prints'} as ${to}.`);
+  }
+  if (missing.length > 0) {
+    const print = missing.length > 1 ? 'they print' : 'it prints';
+    notes.push(`No pixels for ${missing.join(' ')} yet, so ${print} as “?”.`);
+  }
+  if (notes.length > 0) return notes.join(' ');
   return `${String(settings.text.length)} of ${String(text.maxLength)} characters`;
 }
 
