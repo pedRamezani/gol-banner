@@ -10,7 +10,7 @@ import {
 } from '../src/ticker/bitmap';
 import { LETTERINGS, letteringRows, setText, unsupportedCharacters } from '../src/ticker/font';
 import { PERIOD } from '../src/ticker/machine';
-import { planLoop, SPEEDS } from '../src/ticker/plan';
+import { planLoop, SPEEDS, usefulGaps } from '../src/ticker/plan';
 import { randomBitmap, randomSource } from './random';
 
 function print(bitmap: Bitmap): string[] {
@@ -101,6 +101,57 @@ describe('planLoop', () => {
         const plan = planLoop(columns, speed);
         expect(plan.columns).toBeGreaterThanOrEqual(columns);
         expect(plan.step * plan.frames).toBe(plan.columns * PERIOD);
+      }
+    }
+  });
+
+  it('keeps the loop the same at every speed', () => {
+    for (let columns = 1; columns <= 354; columns++) {
+      const lengths = SPEEDS.map((speed) => planLoop(columns, speed).columns);
+      expect(new Set(lengths).size, `for ${String(columns)} columns`).toBe(1);
+    }
+  });
+
+  it('plays every message at about the same speed', () => {
+    const targets = { slow: 300, normal: 600, fast: 1150 };
+    for (const speed of SPEEDS) {
+      // 279 columns are the widest text, 32 times W, with the widest spacing.
+      for (let columns = 1; columns <= 279; columns++) {
+        const { step, delay } = planLoop(columns, speed);
+        const rate = (step / delay) * 100;
+        const drift = Math.abs(rate / targets[speed] - 1);
+        expect(drift, `${speed} at ${String(columns)} columns`).toBeLessThan(0.14);
+      }
+    }
+  });
+
+  it('never uses delays browsers slow down, or steps that freeze the guns', () => {
+    for (const speed of SPEEDS) {
+      for (let columns = 1; columns <= 354; columns++) {
+        const { step, delay } = planLoop(columns, speed);
+        expect(Number.isInteger(delay)).toBe(true);
+        expect(delay).toBeGreaterThanOrEqual(2);
+        expect(step % (PERIOD / 2)).not.toBe(0);
+      }
+    }
+  });
+});
+
+describe('usefulGaps', () => {
+  const range = { min: 2, max: 24 };
+  const loopFor = (columns: number): number => planLoop(columns, 'normal').columns;
+
+  it('lists every loop in the range exactly once', () => {
+    for (let ink = 0; ink <= 330; ink++) {
+      const gaps = usefulGaps(ink, range);
+      const loops = gaps.map((gap) => loopFor(ink + gap));
+      expect(new Set(loops).size).toBe(loops.length);
+      expect(loops.length).toBeGreaterThan(1);
+      // Any spacing an older link may hold belongs to the first entry at or above it.
+      for (let gap = range.min; gap <= range.max; gap++) {
+        const entry = gaps.find((useful) => useful >= gap);
+        expect(entry).toBeDefined();
+        expect(loopFor(ink + (entry ?? 0))).toBe(loopFor(ink + gap));
       }
     }
   });

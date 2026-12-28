@@ -81,16 +81,6 @@
 .magnifier .segments {
   margin-block-start: 0;
 }
-@media (hover: hover) {
-  .for-touch {
-    display: none;
-  }
-}
-@media (hover: none) {
-  .for-mouse {
-    display: none;
-  }
-}
 
 /* The desk under it */
 .desk {
@@ -124,6 +114,18 @@
   min-block-size: 1lh;
   font-size: var(--text-sm);
   color: var(--color-muted);
+}
+/* Help for one kind of pointer. Exactly one of the two shows. */
+.for-touch {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+  .for-touch {
+    display: revert;
+  }
 }
 .text-input {
   inline-size: 100%;
@@ -241,17 +243,6 @@ input[type='range'] {
 @media (max-width: 28rem) {
   #text-help {
     min-block-size: 2lh;
-  }
-}
-.for-touch {
-  display: none;
-}
-@media (pointer: coarse) {
-  .for-mouse {
-    display: none;
-  }
-  .for-touch {
-    display: inline;
   }
 }
 
