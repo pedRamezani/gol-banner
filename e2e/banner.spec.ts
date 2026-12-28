@@ -517,3 +517,49 @@ test('shows slider values without moving the page', async ({ page }) => {
     expect(await height()).toBe(before);
   }
 });
+
+test('keeps a smaller banner in view that never covers the focused control', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await page.getByLabel('Pin magnifier').check();
+  // Where the pinned magnifier points, as a fraction of the banner, and what covers the page.
+  const measure = (): Promise<{ x: number; y: number; top: number; bottom: number }> =>
+    page.evaluate(() => {
+      const box = (id: string): DOMRect =>
+        document.getElementById(id)?.getBoundingClientRect() ?? new DOMRect();
+      const [banner, loupe, stage] = [box('banner'), box('loupe'), box('stage')];
+      return {
+        x: (loupe.x + loupe.width / 2 - banner.x) / banner.width,
+        y: (loupe.y + loupe.height / 2 - banner.y) / banner.height,
+        top: banner.top,
+        bottom: stage.bottom,
+      };
+    });
+  const pageHeight = (): Promise<number> =>
+    page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await pageHeight();
+
+  // Going backwards, controls come in from under the banner.
+  await page.getByRole('radio', { name: 'Low, like Golly' }).focus();
+  for (let i = 0; i < 12; i++) {
+    const focused = await page.evaluate(() => ({
+      id: document.activeElement?.id ?? '',
+      top: (
+        document.activeElement?.closest('label') ?? document.activeElement
+      )?.getBoundingClientRect().top,
+    }));
+    const { bottom } = await measure();
+    expect(focused.top, `stop ${String(i)}, ${focused.id}`).toBeGreaterThanOrEqual(bottom);
+    await page.keyboard.press('Shift+Tab');
+  }
+
+  await page.locator('#tape').evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await expect.poll(async () => (await measure()).top).toBeGreaterThanOrEqual(0);
+  const { x, y, bottom } = await measure();
+  expect(x).toBeCloseTo(0.5, 1);
+  expect(y).toBeCloseTo(0.5, 1);
+  expect(bottom).toBeLessThan((page.viewportSize()?.height ?? 0) / 4);
+  expect(await pageHeight()).toBe(before);
+});

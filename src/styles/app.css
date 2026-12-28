@@ -26,12 +26,17 @@
 }
 
 /* The banner */
+/* Sticks once only its lower end shows. The box keeps its height, so nothing under it moves, and
+ * `Stage` fits the banner to the part that is left. */
 .stage {
-  position: relative;
+  position: sticky;
+  inset-block-start: calc(var(--stage-compact) - var(--stage));
+  z-index: 1;
   display: grid;
   place-items: center;
   block-size: var(--stage);
   padding: var(--space-md) var(--gutter);
+  border-block-end: 1px solid var(--color-rule);
   background: var(--banner-paper, var(--color-shell));
   overflow: clip;
 }
@@ -43,8 +48,8 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  inline-size: var(--loupe);
-  block-size: var(--loupe);
+  inline-size: min(var(--loupe), calc(var(--stage-shown, 100%) - 2 * var(--space-xs)));
+  aspect-ratio: 1;
   border-radius: var(--radius-round);
   outline: 3px solid var(--color-ink);
   box-shadow: 0 0 0 5px var(--color-shell);
@@ -547,9 +552,6 @@ input[type='range'] {
   .tagline {
     flex-basis: 100%;
     order: 1;
-  }
-  .stage {
-    block-size: 220px;
   }
   .transport {
     grid-template-columns: 6rem minmax(0, 1fr);
