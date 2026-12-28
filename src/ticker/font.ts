@@ -24,26 +24,32 @@ export function letteringRows(lettering: Lettering): number {
   return FACES[lettering].rows;
 }
 
-/** Characters the lettering cannot draw, once accents have been dropped. */
-export function unsupportedCharacters(text: string): string[] {
-  const { glyphs } = FACES.light;
-  return [...new Set(Array.from(simplify(text)).filter((char) => !glyphs.has(char)))];
+/** Characters that print as something else, each with what prints in its place. */
+export function substitutions(text: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const { segment } of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text)) {
+    const printed = printable(segment);
+    if (printed.trim() !== '' && printed !== segment) found.set(segment, printed);
+  }
+  return found;
 }
 
 /** Set `text` with one dark column between characters. Unknown ones become `?`. */
 export function setText(text: string, lettering: Lettering): Bitmap {
   const { rows, glyphs } = FACES[lettering];
-  const line = Array.from(simplify(text), (char) => glyphs.get(char) ?? glyphs.get('?') ?? []);
+  const line = Array.from(printable(text), (char) => glyphs.get(char) ?? []);
   return bitmapFromRows(
     Array.from({ length: rows }, (_, y) => line.map((glyph) => glyph[y] ?? '').join('.')),
   );
 }
 
-function simplify(text: string): string {
-  return text
+/** The text in characters that have a glyph. All faces draw the same ones. */
+function printable(text: string): string {
+  const simple = text
     .normalize('NFKD')
     .replace(/\p{Mark}/gu, '')
     .replace(/\s/gu, ' ');
+  return Array.from(simple, (char) => (FACES.light.glyphs.has(char) ? char : '?')).join('');
 }
 
 function readFace(art: string, spaceColumns: number): Face {

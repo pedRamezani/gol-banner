@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { getPixel, type Bitmap } from '../src/ticker/bitmap';
-import { decodeSettings } from '../src/ui/settings';
+import { decodeSettings, type Settings } from '../src/ui/settings';
 
 async function ready(page: Page): Promise<void> {
   await expect(page.locator('#save-gif')).toBeEnabled({ timeout: 20_000 });
@@ -12,9 +12,13 @@ async function contents(download: Download): Promise<Buffer> {
   return readFile(await download.path());
 }
 
+function linked(page: Page): Settings {
+  return decodeSettings(new URL(page.url()).hash);
+}
+
 /** The drawing in the link, or null while the page prints the text. */
 function drawing(page: Page): Bitmap | null {
-  return decodeSettings(new URL(page.url()).hash).drawing;
+  return linked(page).drawing;
 }
 
 async function boardBox(page: Page): Promise<Record<'x' | 'y' | 'width' | 'height', number>> {
@@ -72,6 +76,62 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
   await expect(page).not.toHaveURL(/pixels=/);
 });
 
+test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
+  await page.goto('/#gap=10');
+  await ready(page);
+  const slider = page.locator('#gap');
+  // The slider counts through stops, so the columns are read from the address.
+  const columns = (): number => linked(page).gap;
+  const label = await slider.getAttribute('aria-valuetext');
+  const golly = page.getByRole('button', { name: 'Load Golly’s banner' });
+  const reset = page.getByRole('button', { name: 'Back to lettering' });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await golly.click();
+  await golly.click();
+  await expect.poll(columns).toBe(4);
+  await reset.click();
+  await expect.poll(columns).toBe(10);
+  expect(await slider.getAttribute('aria-valuetext')).toBe(label);
+  await undo.click();
+  await expect.poll(columns).toBe(4);
+  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await expect.poll(columns).toBe(10);
+
+  await golly.click();
+  await slider.press('End');
+  await expect.poll(columns).toBe(24);
+  await undo.click();
+  await expect(page).not.toHaveURL(/pixels=/);
+  expect(columns()).toBe(24);
+  await golly.click();
+  await expect.poll(columns).toBe(4);
+  await slider.press('ArrowRight');
+  await expect.poll(columns).toBeGreaterThan(4);
+  const chosen = columns();
+  expect(chosen).toBeLessThan(24);
+  await reset.click();
+  await expect(page).not.toHaveURL(/pixels=/);
+  expect(columns()).toBe(chosen);
+});
+
+test('shows that the message is not in use while the board has its own pixels', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const colour = (): Promise<string> => message.evaluate((el) => getComputedStyle(el).color);
+  const inUse = await colour();
+  await page.getByRole('button', { name: 'Load Golly’s banner' }).click();
+  await expect(page.locator('#text-help')).toContainText('changing the lettering replaces them');
+  expect(await colour()).not.toBe(inUse);
+  await page.getByRole('radio', { name: 'Bold' }).check();
+  await expect(page).not.toHaveURL(/pixels=/);
+  expect(await colour()).toBe(inUse);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page).toHaveURL(/pixels=/);
+});
+
 test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
@@ -82,6 +142,16 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   const position = { x: 4, y: 4 };
   await (isMobile ? board.tap({ position }) : board.click({ position }));
   await expect(page).toHaveURL(/pixels=/);
+});
+
+test('offers no downloads for a board without stones', async ({ page }) => {
+  await page.goto('/#pixels=3.8.8');
+  await expect(page.locator('#text-help')).toContainText('The board is empty');
+  await expect(page.locator('#readout')).toContainText('Generation');
+  await expect(page.locator('#save-gif')).toBeDisabled();
+  await page.locator('#board').press('Space');
+  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  await ready(page);
 });
 
 test('keeps the board still during a stroke and fills every square on the way', async ({
@@ -116,15 +186,18 @@ test('keeps the board still during a stroke and fills every square on the way', 
 });
 
 test('does not move the board when the first stone changes the text above it', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto('/');
-  await ready(page);
-  const box = await boardBox(page);
-  await page.mouse.move(box.x + 4, box.y + 4);
-  await page.mouse.down();
-  await expect(page.locator('#text-help')).toContainText('your own pixels');
-  expect((await boardBox(page)).y).toBe(box.y);
-  await page.mouse.up();
+  for (const width of [320, 375, 500]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('about:blank');
+    await page.goto('/');
+    await ready(page);
+    const box = await boardBox(page);
+    await page.mouse.move(box.x + 4, box.y + 4);
+    await page.mouse.down();
+    await expect(page.locator('#text-help')).toContainText('your own pixels');
+    expect((await boardBox(page)).y, `at ${String(width)} pixels`).toBe(box.y);
+    await page.mouse.up();
+  }
 });
 
 test('pauses and seeks', async ({ page }) => {
@@ -194,9 +267,39 @@ test('copes with an empty message and the longest one', async ({ page }) => {
   const message = page.getByLabel('Message', { exact: true });
   await message.fill('');
   await expect(page.locator('#text-help')).toContainText('Type something');
-  await ready(page);
+  await expect(page.locator('#export-status')).toContainText('Nothing to download');
+  await expect(page.locator('#readout')).toContainText('Generation');
+  for (const id of ['#save-gif', '#save-png', '#save-rle']) {
+    await expect(page.locator(id)).toBeDisabled();
+  }
+  await page.reload();
+  await expect(message).toHaveValue('');
+  await expect(page.locator('#export-status')).toContainText('Nothing to download');
   await message.fill('W'.repeat(32));
+  await expect(page.locator('#export-status')).toBeEmpty();
   await ready(page);
+});
+
+test('says when a text was cut, next to its other problems', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const note = page.locator('#text-help');
+  await message.fill('The quick brown fox jumps over the lazy dog');
+  await expect(message).toHaveValue('The quick brown fox jumps over t');
+  await expect(note).toContainText('Shortened to 32 characters');
+  expect(linked(page).text).toBe('The quick brown fox jumps over t');
+  await message.press('End');
+  await message.press('Backspace');
+  await expect(note).toHaveText('31 of 32 characters');
+  await message.press('t');
+  await expect(note).toHaveText('32 of 32 characters.');
+  await message.press('h');
+  await expect(note).toContainText('Shortened to 32 characters');
+
+  await message.fill('Üß漢 quick brown foxes jump over lazy dogs');
+  await expect(note).toContainText('Shortened to 32 characters');
+  await expect(note).toContainText('Ü prints as U. No pixels for ß 漢 yet, so they print as “?”.');
 });
 
 test('never scrolls sideways', async ({ page }) => {

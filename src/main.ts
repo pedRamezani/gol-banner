@@ -1,7 +1,7 @@
 import '@fontsource-variable/golos-text';
 import { encodeRle } from './life/rle';
 import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
-import { LETTERINGS, setText, unsupportedCharacters } from './ticker/font';
+import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
 import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
@@ -19,6 +19,7 @@ const REBUILD_DELAY_MS = 120;
 const UNDO_LIMIT = 100;
 const number = new Intl.NumberFormat('en');
 
+const controls = byId('controls', HTMLFormElement);
 const text = byId('text', HTMLInputElement);
 const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
@@ -40,7 +41,11 @@ let run: Run | null = null;
 /** The run whose picture is on the banner. */
 let shown: Run | null = null;
 let rebuildTimer = 0;
-const history: Settings[] = [];
+/** The message, if the field had to cut what was typed or pasted into it. */
+let shortened: string | null = null;
+/** The user's own spacing while Golly's banner sets another one. */
+let ownGap: number | null = null;
+let history: { readonly settings: Settings; readonly ownGap: number | null }[] = [];
 
 placeIcons();
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
@@ -63,7 +68,7 @@ const simulation = new Simulation({
     run = next;
     player.setProgress(next.frames.length, next.plan);
     seek.max = String(next.plan.frames - 1);
-    for (const button of saveButtons) button.disabled = next.frames.length < next.plan.frames;
+    syncDownloads();
     showFrame();
   },
   onFail: () => {
@@ -71,8 +76,13 @@ const simulation = new Simulation({
   },
 });
 
+/** What the settings print, before it is fitted to a loop. */
 function printed(from: Settings): Bitmap {
   return from.drawing ?? setText(from.text, from.lettering);
+}
+
+function isEmpty(): boolean {
+  return inkWidth(printed(settings)) === 0;
 }
 
 /** What the settings print: the loop that fits, and the pixels on it. */
@@ -98,7 +108,18 @@ function scheduleRebuild(): void {
   rebuildTimer = window.setTimeout(rebuild, REBUILD_DELAY_MS);
 }
 
+/** Downloads need a finished loop that shows the current settings and is not empty. */
+function syncDownloads(): void {
+  const finished = run !== null && run.frames.length >= run.plan.frames;
+  const ready = finished && rebuildTimer === 0 && !isEmpty();
+  for (const button of saveButtons) button.disabled = !ready;
+}
+
 function rebuild(): void {
+  rebuildTimer = 0;
+  if (isEmpty()) {
+    exportStatus.textContent = 'Nothing to download yet. Type a message or place a stone.';
+  }
   const { plan, bitmap } = message(settings);
   const { tapeColumns, galaxies: withGalaxies } = settings;
   simulation.start({ bitmap, tapeColumns, galaxies: withGalaxies }, plan);
@@ -124,6 +145,13 @@ function syncControls(): void {
   }
   undo.disabled = history.length === 0;
   reset.disabled = settings.drawing === null;
+  controls.classList.toggle('custom-pixels', settings.drawing !== null);
+  syncTextHelp();
+}
+
+function syncTextHelp(): void {
+  const full = settings.text.length >= text.maxLength;
+  textHelp.classList.toggle('full', full && settings.drawing === null);
   textHelp.textContent = describeText();
 }
 
@@ -137,16 +165,46 @@ function syncGap(): void {
 }
 
 function describeText(): string {
-  if (settings.drawing) return 'You are printing your own pixels. Typing replaces them.';
-  if (settings.text.trim() === '') return 'Type something to put ships on the tape.';
-  const missing = unsupportedCharacters(settings.text);
-  if (missing.length > 0) return `No pixels for ${missing.join(' ')} yet, so it prints as “?”.`;
-  return `${String(settings.text.length)} of ${String(text.maxLength)} characters`;
+  if (settings.drawing && isEmpty()) {
+    return 'The board is empty. Place a stone or type a message.';
+  }
+  if (settings.drawing)
+    return 'Printing your own pixels. Typing or changing the lettering replaces them.';
+  if (isEmpty()) return 'Type something to put ships on the tape.';
+  const { length } = settings.text;
+  const counter = `${String(length)} of ${String(text.maxLength)} characters`;
+  const notes: string[] = [];
+  if (settings.text === shortened) {
+    notes.push(`Shortened to ${String(length)} characters, as longer texts simulate too slowly.`);
+  } else if (length >= text.maxLength) {
+    notes.push(`${counter}.`);
+  }
+  const replaced = [...substitutions(settings.text)];
+  const missing = replaced.filter(([, output]) => /^\?+$/.test(output)).map(([char]) => char);
+  const changed = replaced.filter(([char]) => !missing.includes(char));
+  if (changed.length > 0) {
+    const from = changed.map(([char]) => char).join(' ');
+    const to = changed.map(([, output]) => output).join(' ');
+    notes.push(`${from} ${changed.length > 1 ? 'print' : 'prints'} as ${to}.`);
+  }
+  if (missing.length > 0) {
+    const print = missing.length > 1 ? 'they print' : 'it prints';
+    notes.push(`No pixels for ${missing.join(' ')} yet, so ${print} as “?”.`);
+  }
+  return notes.length > 0 ? notes.join(' ') : counter;
 }
 
 function remember(): void {
-  history.push(settings);
+  history.push({ settings, ownGap });
   if (history.length > UNDO_LIMIT) history.shift();
+}
+
+/** Drop the pixels from the board, and the spacing that came with them. */
+function printLettering(patch: Partial<Settings> = {}): void {
+  if (settings.drawing) remember();
+  const restored = ownGap ?? settings.gap;
+  ownGap = null;
+  update({ gap: restored, ...patch, drawing: null });
 }
 
 function showFrame(): void {
@@ -204,16 +262,26 @@ function onChoice<T>(name: string, options: readonly T[], apply: (value: T) => v
   }
 }
 
-byId('controls', HTMLFormElement).addEventListener('submit', (event) => {
+controls.addEventListener('submit', (event) => {
   event.preventDefault();
 });
+// The browser cuts at `maxlength` without a word, and fires no `input` if nothing is left.
+let overflows = false;
+text.addEventListener('beforeinput', (event) => {
+  const added = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
+  const replaced = (text.selectionEnd ?? 0) - (text.selectionStart ?? 0);
+  overflows = text.value.length - replaced + added.trimEnd().length > text.maxLength;
+  if (!overflows) return;
+  shortened = text.value;
+  syncTextHelp();
+});
 text.addEventListener('input', () => {
-  if (settings.drawing) remember();
-  update({ text: text.value, drawing: null });
+  shortened = overflows ? text.value : null;
+  overflows = false;
+  printLettering({ text: text.value });
 });
 onChoice('lettering', LETTERINGS, (lettering) => {
-  if (settings.drawing) remember();
-  update({ lettering, drawing: null });
+  printLettering({ lettering });
 });
 onChoice('crop', CROPS, (crop) => {
   update({ crop });
@@ -228,8 +296,12 @@ onChoice('scale', [1, 2, 3], (scale) => {
   update({ scale });
 });
 gap.addEventListener('input', () => {
+  // Undo does not cover the slider, so its spacing holds for the earlier steps too.
   const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
-  if (chosen !== undefined) update({ gap: chosen });
+  if (chosen === undefined) return;
+  ownGap = null;
+  history = history.map((step) => ({ settings: { ...step.settings, gap: chosen }, ownGap: null }));
+  update({ gap: chosen });
 });
 tape.addEventListener('input', () => {
   update({ tapeColumns: tape.valueAsNumber });
@@ -244,15 +316,16 @@ byId('swap', HTMLButtonElement).addEventListener('click', () => {
 undo.addEventListener('click', () => {
   const previous = history.pop();
   if (!previous) return;
-  const { text: oldText, lettering, drawing, gap: oldGap } = previous;
+  const { text: oldText, lettering, drawing, gap: oldGap } = previous.settings;
+  ownGap = previous.ownGap;
   update({ text: oldText, lettering, drawing, gap: oldGap });
 });
 reset.addEventListener('click', () => {
-  remember();
-  update({ drawing: null });
+  printLettering();
 });
 byId('golly', HTMLButtonElement).addEventListener('click', () => {
   remember();
+  ownGap ??= settings.gap;
   update({ drawing: GOLLY_ARTWORK, gap: 4 });
 });
 
@@ -277,7 +350,7 @@ saveGif?.addEventListener('click', () => {
     .then((data) => {
       download(data, 'image/gif', name);
       exportStatus.textContent = `Saved ${name}, ${number.format(Math.ceil(data.length / 1024))} KB`;
-      saveGif.disabled = false;
+      syncDownloads();
     })
     .catch((error: unknown) => {
       // A newer run re-enables the button itself once it is ready.
@@ -329,6 +402,7 @@ copyLink.addEventListener('click', () => {
   );
 });
 window.addEventListener('hashchange', () => {
+  ownGap = null;
   update(decodeSettings(location.hash));
 });
 
