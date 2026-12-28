@@ -93,6 +93,16 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await expect(page).toHaveURL(/pixels=/);
 });
 
+test('offers no downloads for a board without stones', async ({ page }) => {
+  await page.goto('/#pixels=3.8.8');
+  await expect(page.locator('#text-help')).toContainText('The board is empty');
+  await expect(page.locator('#readout')).toContainText('Generation');
+  await expect(page.locator('#save-gif')).toBeDisabled();
+  await page.locator('#board').press('Space');
+  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  await ready(page);
+});
+
 test('pauses and seeks', async ({ page }) => {
   await page.goto('/');
   await ready(page);
@@ -107,8 +117,13 @@ test('copes with an empty message and the longest one', async ({ page }) => {
   const message = page.getByLabel('Message', { exact: true });
   await message.fill('');
   await expect(page.locator('#text-help')).toContainText('Type something');
-  await ready(page);
+  await expect(page.locator('#export-status')).toContainText('Nothing to download');
+  await expect(page.locator('#readout')).toContainText('Generation');
+  for (const id of ['#save-gif', '#save-png', '#save-rle']) {
+    await expect(page.locator(id)).toBeDisabled();
+  }
   await message.fill('W'.repeat(32));
+  await expect(page.locator('#export-status')).toBeEmpty();
   await ready(page);
 });
 

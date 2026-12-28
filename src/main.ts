@@ -61,7 +61,7 @@ const simulation = new Simulation({
     run = next;
     player.setLength(next.frames.length, next.plan.frames);
     seek.max = String(next.plan.frames - 1);
-    for (const button of saveButtons) button.disabled = next.frames.length < next.plan.frames;
+    syncDownloads();
     showFrame();
   },
   onFail: () => {
@@ -69,9 +69,18 @@ const simulation = new Simulation({
   },
 });
 
+/** What the settings print, before it is fitted to a loop. */
+function artwork(from: Settings): Bitmap {
+  return from.drawing ?? setText(from.text, from.lettering);
+}
+
+function isEmpty(): boolean {
+  return inkWidth(artwork(settings)) === 0;
+}
+
 /** What the settings print: the loop that fits, and the pixels on it. */
 function message(from: Settings): { plan: LoopPlan; bitmap: Bitmap } {
-  const source = from.drawing ?? setText(from.text, from.lettering);
+  const source = artwork(from);
   const plan = planLoop(inkWidth(source) + from.gap, from.speed);
   return { plan, bitmap: resizeColumns(source, plan.columns) };
 }
@@ -92,7 +101,18 @@ function scheduleRebuild(): void {
   rebuildTimer = window.setTimeout(rebuild, REBUILD_DELAY_MS);
 }
 
+/** Downloads need a finished loop that shows the current settings and is not empty. */
+function syncDownloads(): void {
+  const finished = run !== null && run.frames.length >= run.plan.frames;
+  const ready = finished && rebuildTimer === 0 && !isEmpty();
+  for (const button of saveButtons) button.disabled = !ready;
+}
+
 function rebuild(): void {
+  rebuildTimer = 0;
+  if (isEmpty()) {
+    exportStatus.textContent = 'Nothing to download yet. Type a message or place a stone.';
+  }
   const { plan, bitmap } = message(settings);
   const { tapeColumns, galaxies: withGalaxies } = settings;
   simulation.start({ bitmap, tapeColumns, galaxies: withGalaxies }, plan);
@@ -122,8 +142,11 @@ function syncControls(): void {
 }
 
 function describeText(): string {
+  if (settings.drawing && isEmpty()) {
+    return 'The board is empty. Place a stone or type a message.';
+  }
   if (settings.drawing) return 'You are printing your own pixels. Typing replaces them.';
-  if (settings.text.trim() === '') return 'Type something to put ships on the tape.';
+  if (isEmpty()) return 'Type something to put ships on the tape.';
   const missing = unsupportedCharacters(settings.text);
   if (missing.length > 0) return `No pixels for ${missing.join(' ')} yet, so it prints as “?”.`;
   return `${String(settings.text.length)} of ${String(text.maxLength)} characters`;
@@ -252,7 +275,7 @@ saveGif?.addEventListener('click', () => {
     .then((data) => {
       download(data, 'image/gif', name);
       exportStatus.textContent = `Saved ${name}, ${number.format(Math.ceil(data.length / 1024))} KB`;
-      saveGif.disabled = false;
+      syncDownloads();
     })
     .catch((error: unknown) => {
       // A newer run re-enables the button itself once it is ready.
