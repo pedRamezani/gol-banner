@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { COLUMN_CELLS, PERIOD } from '../src/ticker/machine';
-import { COPIER, LAUNCHER, pictured } from '../src/ui/diagram';
+import { COPIER, LAUNCHER, partAt, pictured } from '../src/ui/diagram';
 
 const COLUMNS = 21;
 /** The only lit pixel here starts as the glider that reaches the copier first. */
@@ -48,4 +48,8 @@ it('labels the parts that do what the text says', () => {
 
   // The eater leaves nothing of it, and is whole again: only the glider in the loop is left.
   expect(flying(12 * PERIOD)).toHaveLength(5);
+
+  // The highlighted parts are the same ones.
+  expect(new Set(ship.map(({ x, y }) => partAt(x, y)))).toEqual(new Set(['spaceships']));
+  expect(new Set(later.map(({ x, y }) => partAt(x, y)))).toContain('loop');
 });

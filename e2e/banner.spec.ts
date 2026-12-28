@@ -1,11 +1,34 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { expect, test, type Download, type Locator, type Page } from '@playwright/test';
 import { getPixel, type Bitmap } from '../src/ticker/bitmap';
 import { decodeSettings, type Settings } from '../src/ui/settings';
 
 async function ready(page: Page): Promise<void> {
-  await expect(page.locator('#save-gif')).toBeEnabled({ timeout: 20_000 });
+  await expect(page.locator('#download')).toBeEnabled({ timeout: 20_000 });
   await expect(page.locator('#readout')).toContainText('Generation');
+}
+
+/** Open the panel of a button in the header or the toolbar, if it is not open yet. */
+async function openPanel(page: Page, name: 'export' | 'share' | 'magnifier'): Promise<void> {
+  const panel = page.locator(`#${name}-panel`);
+  if (await panel.isHidden()) await page.locator(`#${name}`).click();
+  await expect(panel).toBeVisible();
+}
+
+async function save(page: Page, format: 'GIF' | 'Video' | 'PNG' | 'RLE'): Promise<Download> {
+  await openPanel(page, 'export');
+  await page.getByRole('radio', { name: format, exact: true }).check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#download').click(),
+  ]);
+  return download;
+}
+
+async function loadExample(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('button', { name }).click();
+  await expect(page.locator('#examples-panel')).toBeHidden();
 }
 
 async function contents(download: Download): Promise<Buffer> {
@@ -46,26 +69,22 @@ test('prints a message and saves it as GIF, PNG and RLE', async ({ page }) => {
   await page.goto('/');
   await ready(page);
   await page.getByLabel('Message', { exact: true }).fill('Hi Bob');
-  await expect(page.locator('#save-gif')).toBeDisabled();
+  await expect(page.locator('#download')).toBeDisabled();
   await ready(page);
 
-  const save = async (name: string): Promise<Download> => {
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name }).click(),
-    ]);
-    return download;
-  };
-  const gif = await save('Download GIF');
+  const gif = await save(page, 'GIF');
   expect(gif.suggestedFilename()).toBe('hi-bob.gif');
   expect((await contents(gif)).subarray(0, 6).toString()).toBe('GIF89a');
-  const png = await save('PNG');
+  await expect(page.locator('#export-status')).toContainText('Saved hi-bob.gif');
+  const png = await save(page, 'PNG');
   expect((await contents(png)).subarray(1, 4).toString()).toBe('PNG');
-  const rle = await save('RLE for Golly');
+  const rle = await save(page, 'RLE');
+  await expect(page.locator('#scale-field')).toBeHidden();
   const pattern = (await contents(rle)).toString();
   expect(pattern).toContain('rule = B3/S23');
   await page.getByRole('button', { name: 'Copy RLE' }).click();
   await expect(page.locator('#copy-rle')).toHaveText('Copied');
+  await expect(page.locator('#export-status')).toHaveText('Copied');
   await expect(page.locator('html')).toHaveAttribute('data-copied', pattern);
   await expect(page.locator('#copy-rle')).toHaveText('Copy RLE');
 });
@@ -74,15 +93,15 @@ test('saves a video of the size and duration it announces', async ({ page }) => 
   // One pixel per dot gives an odd size, which videos round up.
   await page.goto('/#text=Hi&crop=machine&scale=1');
   await ready(page);
-  const size = await page.locator('#export-size').innerText();
-  const [width = 0, height = 0, seconds = 0] = Array.from(size.matchAll(/[\d.]+/g), Number);
-  const button = page.locator('#save-video');
   const possible = await page.evaluate(() => 'VideoEncoder' in window);
   test.skip(!possible, 'This browser cannot encode videos');
-  await expect(button).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  await openPanel(page, 'export');
+  await page.getByRole('radio', { name: 'Video', exact: true }).check();
+  const size = await page.locator('#export-size').innerText();
+  const [width = 0, height = 0, seconds = 0] = Array.from(size.matchAll(/[\d.]+/g), Number);
+  const download = await save(page, 'Video');
   await expect(page.locator('#export-status')).toContainText(/Saved hi\.(mp4|webm)/);
-  await expect(button).toHaveText('Video');
+  await expect(page.locator('#download')).toHaveText('Download video');
   const type = download.suggestedFilename().endsWith('mp4') ? 'mp4' : 'webm';
   const url = `data:video/${type};base64,${(await contents(download)).toString('base64')}`;
   const video = await page.evaluate(async (src) => {
@@ -103,9 +122,15 @@ test('leaves the background out and says what the files look like', async ({ pag
   await page.goto('/#text=Hi');
   await ready(page);
   const size = page.locator('#export-size');
+  await openPanel(page, 'export');
   const before = await size.innerText();
-  await page.getByRole('radio', { name: 'Large' }).check();
+  const large = page.getByRole('radio', { name: 'Large' });
+  await large.check();
   await expect(size).not.toHaveText(before);
+  // The option says what it leads to.
+  const pixels = await page.locator('#scale-3').innerText();
+  await expect(size).toContainText(pixels);
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Background', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Background colour' });
@@ -113,7 +138,6 @@ test('leaves the background out and says what the files look like', async ({ pag
   await none.click();
   await expect(none).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/paper=none/);
-  await expect(size).toContainText('Videos get a white background');
   await expect(page.getByRole('button', { name: 'Swap' })).toBeDisabled();
   // An empty hex field is right while there is no colour.
   await panel.getByLabel('Hex').focus();
@@ -126,8 +150,20 @@ test('leaves the background out and says what the files look like', async ({ pag
   });
   expect(opacity).toBe(0);
 
+  const warning = page.locator('#export-warning');
+  await page.keyboard.press('Escape');
+  await openPanel(page, 'export');
+  await expect(warning).toBeHidden();
+  const video = page.getByRole('radio', { name: 'Video', exact: true });
+  if (await video.isVisible()) {
+    await video.check();
+    await expect(warning).toHaveText('Videos get a white background.');
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Background', exact: true }).click();
+
   await panel.getByRole('button', { name: 'Navy' }).click();
-  await expect(size).not.toContainText('Videos');
+  await expect(warning).toBeHidden();
   await expect(page.getByRole('button', { name: 'Swap' })).toBeEnabled();
 });
 
@@ -138,12 +174,12 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
   await board.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
-  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  await expect(page.locator('#text-help')).toContainText('Your own pixels');
   await expect(page).toHaveURL(/pixels=/);
 
   const copy = await context.newPage();
   await copy.goto(page.url());
-  await expect(copy.locator('#text-help')).toContainText('your own pixels');
+  await expect(copy.locator('#text-help')).toContainText('Your own pixels');
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page).not.toHaveURL(/pixels=/);
@@ -233,11 +269,11 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   const label = await slider.getAttribute('aria-valuetext');
   const shown = await page.locator('#gap-value').innerText();
   expect(label).toBe(`At least ${shown.replace('+', '')}`);
-  const golly = page.getByRole('button', { name: 'Load Golly’s banner' });
+  const golly = (): Promise<void> => loadExample(page, 'Golly’s banner');
   const reset = page.getByRole('button', { name: 'Back to lettering' });
   const undo = page.getByRole('button', { name: 'Undo' });
-  await golly.click();
-  await golly.click();
+  await golly();
+  await golly();
   await expect.poll(columns).toBe(4);
   await reset.click();
   await expect.poll(columns).toBe(10);
@@ -247,13 +283,13 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   await page.getByLabel('Message', { exact: true }).fill('Hi');
   await expect.poll(columns).toBe(10);
 
-  await golly.click();
+  await golly();
   await slider.press('End');
   await expect.poll(columns).toBe(24);
   await undo.click();
   await expect(page).not.toHaveURL(/pixels=/);
   expect(columns()).toBe(24);
-  await golly.click();
+  await golly();
   await expect.poll(columns).toBe(4);
   await slider.press('ArrowRight');
   await expect.poll(columns).toBeGreaterThan(4);
@@ -272,8 +308,11 @@ test('shows that the message is not in use while the board has its own pixels', 
   const message = page.getByLabel('Message', { exact: true });
   const colour = (): Promise<string> => message.evaluate((el) => getComputedStyle(el).color);
   const inUse = await colour();
-  await page.getByRole('button', { name: 'Load Golly’s banner' }).click();
-  await expect(page.locator('#text-help')).toContainText('changing the lettering replaces them');
+  const reset = page.getByRole('button', { name: 'Back to lettering' });
+  await expect(reset).toBeHidden();
+  await loadExample(page, 'Invaders');
+  await expect(page.locator('#text-help')).toContainText('replace the message');
+  await expect(reset).toBeVisible();
   expect(await colour()).not.toBe(inUse);
   await page.getByRole('radio', { name: 'Bold' }).check();
   await expect(page).not.toHaveURL(/pixels=/);
@@ -287,8 +326,12 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await ready(page);
   const board = page.locator('#board');
   const help = page.locator('#board-help');
+  await expect(help).toBeHidden();
+  await page.getByRole('button', { name: 'About drawing' }).click();
   await expect(help.getByText('Tap to place stones')).toBeVisible({ visible: isMobile });
   await expect(help.getByText('Click or drag')).toBeVisible({ visible: !isMobile });
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
   const position = { x: 4, y: 4 };
   await (isMobile ? board.tap({ position }) : board.click({ position }));
   await expect(page).toHaveURL(/pixels=/);
@@ -298,9 +341,9 @@ test('offers no downloads for a board without stones', async ({ page }) => {
   await page.goto('/#pixels=3.8.8');
   await expect(page.locator('#text-help')).toContainText('The board is empty');
   await expect(page.locator('#readout')).toContainText('Generation');
-  await expect(page.locator('#save-gif')).toBeDisabled();
+  await expect(page.locator('#download')).toBeDisabled();
   await page.locator('#board').press('Space');
-  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  await expect(page.locator('#text-help')).toContainText('Your own pixels');
   await ready(page);
 });
 
@@ -318,11 +361,12 @@ test('keeps the board still during a stroke and fills every square on the way', 
   await page.mouse.move(box.x + box.width - cell / 2, y);
   await page.mouse.down();
   await page.mouse.move(box.x + cell / 2, y);
-  expect((await boardBox(page)).width).toBe(box.width);
+  expect((await boardBox(page)).height).toBe(box.height);
   await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.up();
 
-  await expect.poll(async () => (await boardBox(page)).width).not.toBe(box.width);
+  // Longer drawings need more columns, so the squares get smaller.
+  await expect.poll(async () => (await boardBox(page)).height).not.toBe(box.height);
   const drawn = drawing(page);
   expect(drawn).not.toBeNull();
   if (!drawn) return;
@@ -344,7 +388,7 @@ test('does not move the board when the first stone changes the text above it', a
     const box = await boardBox(page);
     await page.mouse.move(box.x + 4, box.y + 4);
     await page.mouse.down();
-    await expect(page.locator('#text-help')).toContainText('your own pixels');
+    await expect(page.locator('#text-help')).toContainText('Your own pixels');
     expect((await boardBox(page)).y, `at ${String(width)} pixels`).toBe(box.y);
     await page.mouse.up();
   }
@@ -354,7 +398,7 @@ test('pauses and seeks', async ({ page }) => {
   await page.goto('/');
   await ready(page);
   await page.locator('#seek').fill('0');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(page.locator('#readout')).toContainText('Generation 0 of');
 });
 
@@ -363,11 +407,9 @@ test('steps through single generations and saves the one on show', async ({ page
   await ready(page);
   const readout = page.locator('#readout');
   const png = async (): Promise<Buffer> => {
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'PNG' }).click(),
-    ]);
-    return contents(download);
+    const picture = await contents(await save(page, 'PNG'));
+    await page.keyboard.press('Escape');
+    return picture;
   };
   await page.getByLabel('Go to generation').fill('100');
   await page.keyboard.press('Enter');
@@ -382,8 +424,10 @@ test('steps through single generations and saves the one on show', async ({ page
   expect((await png()).equals(before)).toBe(true);
 
   await page.getByLabel('Go to generation').fill('999999');
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await page.keyboard.press('Enter');
   await expect(readout).toContainText('Generation 100 of');
+  await page.getByLabel('Go to generation').blur();
+  await expect(page.getByLabel('Go to generation')).toHaveValue('100');
 });
 
 test('names the generation on the timeline without announcing playback', async ({ page }) => {
@@ -419,7 +463,7 @@ test('keeps a paused position when the speed or the lettering changes', async ({
   };
   const choose = async (label: string): Promise<void> => {
     await page.getByRole('radio', { name: label, exact: true }).check();
-    await expect(page.locator('#save-gif')).toBeDisabled();
+    await expect(page.locator('#download')).toBeDisabled();
     await ready(page);
   };
   await page.goto('/#text=Hello%20World');
@@ -470,9 +514,12 @@ test('copes with an empty message and the longest one', async ({ page }) => {
   await expect(page.locator('#export-status')).toContainText('Nothing to download');
   await expect(page.locator('#readout')).toContainText('Generation');
   await expect(page.locator('#export-size')).toBeEmpty();
-  for (const id of ['#save-gif', '#save-video', '#save-png', '#save-rle', '#copy-rle']) {
-    await expect(page.locator(id)).toBeDisabled();
+  await openPanel(page, 'export');
+  for (const format of ['GIF', 'PNG', 'RLE']) {
+    await page.getByRole('radio', { name: format, exact: true }).check();
+    await expect(page.locator('#download')).toBeDisabled();
   }
+  await expect(page.locator('#copy-rle')).toBeDisabled();
   await page.reload();
   await expect(message).toHaveValue('');
   await expect(page.locator('#export-status')).toContainText('Nothing to download');
@@ -506,11 +553,13 @@ test('says when a text was cut, next to its other problems', async ({ page }) =>
 test('never scrolls sideways', async ({ page }) => {
   for (const width of [320, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, `at ${String(width)} pixels`).toBeLessThanOrEqual(0);
+    for (const path of ['/', '/how-it-works.html']) {
+      await page.goto(path);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${path} at ${String(width)} pixels`).toBeLessThanOrEqual(0);
+    }
   }
 });
 
@@ -591,7 +640,7 @@ test('warns when the cells hardly show, also for a shared link', async ({ page }
 
 test('announces the colour warning once a drag settles, not at every step', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/#text=Hi');
   await ready(page);
   await page.getByRole('button', { name: 'Cells', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Cells colour' });
@@ -646,16 +695,20 @@ test('fills the room it has at any tape length', async ({ page }) => {
 test('pins the magnifier by pointer and changes its zoom', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
-  await expect(page.getByText('Tap the banner')).toBeVisible({ visible: isMobile });
-  await expect(page.getByText('Move over the banner')).toBeVisible({ visible: !isMobile });
+  const hint = page.locator('#loupe-hint');
+  await expect(hint.getByText('Tap the banner')).toBeVisible({ visible: isMobile });
+  await expect(hint.getByText('Move over the banner')).toBeVisible({ visible: !isMobile });
   const banner = page.locator('#banner');
   const loupe = page.locator('#loupe');
   const pin = page.getByLabel('Pin magnifier');
   const press = (): Promise<void> => (isMobile ? banner.tap() : banner.click());
   await press();
   await expect(pin).toBeChecked();
+  await expect(hint).toBeHidden();
+  await openPanel(page, 'magnifier');
   await page.getByLabel('Close', { exact: true }).check();
   await expect(loupe).toBeVisible();
+  await page.keyboard.press('Escape');
   await press();
   await expect(pin).not.toBeChecked();
   await expect(loupe).toBeHidden();
@@ -666,19 +719,18 @@ test('plays, pauses and steps by keyboard while the banner has focus', async ({ 
   await page.goto('/#text=Hi');
   await ready(page);
   const readout = page.locator('#readout');
-  const play = page.getByRole('button', { name: 'Play', exact: true });
-  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  const toggle = page.locator('#play');
   await page.locator('#banner').focus();
   const top = await page.evaluate(() => scrollY);
   await page.keyboard.press('Space');
-  await expect(play).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Play');
   const at = Number(await page.locator('#seek').inputValue());
   await page.keyboard.press('.');
   await expect(readout).toContainText(`Generation ${String(at + 1)} of`);
   await page.keyboard.press(',');
   await expect(readout).toContainText(`Generation ${String(at)} of`);
   await page.keyboard.press('Space');
-  await expect(pause).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Pause');
   expect(await page.evaluate(() => scrollY)).toBe(top);
 
   // The same while the small banner sticks to the top.
@@ -688,15 +740,17 @@ test('plays, pauses and steps by keyboard while the banner has focus', async ({ 
   const scrolled = await page.evaluate(() => scrollY);
   expect(scrolled).toBeGreaterThan(top);
   await page.keyboard.press('Space');
-  await expect(play).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Play');
   await page.keyboard.press('Space');
-  await expect(pause).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Pause');
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
 
   // Everywhere else, Space does what it always did.
+  await page.locator('#more summary').press('Space');
   await page.locator('#galaxies').press('Space');
+  await expect(page.locator('#more-changed')).toHaveText('1 changed');
   await page.locator('#text').press('Space');
-  await expect(pause).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Pause');
 });
 
 test('works the magnifier by keyboard alone', async ({ page }) => {
@@ -723,6 +777,7 @@ test('works the magnifier by keyboard alone', async ({ page }) => {
   await expect(loupe).toBeHidden();
   await expect(pin).not.toBeChecked();
 
+  await openPanel(page, 'magnifier');
   await pin.press('Space');
   await expect(loupe).toBeVisible();
 });
@@ -758,7 +813,9 @@ test('shows slider values without moving the page', async ({ page }) => {
 test('keeps a smaller banner in view that never covers the focused control', async ({ page }) => {
   await page.goto('/');
   await ready(page);
+  await openPanel(page, 'magnifier');
   await page.getByLabel('Pin magnifier').check();
+  await page.keyboard.press('Escape');
   // Where the pinned magnifier points, as a fraction of the banner, and what covers the page.
   const measure = (): Promise<{ x: number; y: number; top: number; bottom: number }> =>
     page.evaluate(() => {
@@ -774,10 +831,13 @@ test('keeps a smaller banner in view that never covers the focused control', asy
     });
   const pageHeight = (): Promise<number> =>
     page.evaluate(() => document.documentElement.scrollHeight);
-  const before = await pageHeight();
 
   // Going backwards, controls come in from under the banner.
-  await page.getByRole('radio', { name: 'Low, like Golly' }).focus();
+  await page.locator('#more').evaluate((el: HTMLDetailsElement) => {
+    el.open = true;
+  });
+  const before = await pageHeight();
+  await page.locator('#galaxies').focus();
   for (let i = 0; i < 12; i++) {
     const focused = await page.evaluate(() => ({
       id: document.activeElement?.id ?? '',
@@ -801,17 +861,39 @@ test('keeps a smaller banner in view that never covers the focused control', asy
   expect(await pageHeight()).toBe(before);
 });
 
-test('leads from the banner to how it works and keeps the settings', async ({ page }) => {
+test('leads to how it works and back without losing the banner', async ({ page }) => {
   await page.goto('/#text=Hi&crop=tape');
-  const before = page.url();
-  await page.getByRole('button', { name: 'How it works' }).press('Enter');
-  await expect(page.getByRole('heading', { name: 'How it works' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
-  expect(page.url()).toBe(before);
+  await ready(page);
+  await page.locator('#board').press('Space');
+  await expect(page).toHaveURL(/pixels=/);
+  const { hash } = new URL(page.url());
+  await page.getByRole('navigation').getByRole('link', { name: 'How it works' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'How it works' })).toBeVisible();
+  await expect(page).toHaveTitle(/^How it works/);
+  await expect(page.getByRole('navigation').locator('[aria-current]')).toHaveText('How it works');
   const picture = page.getByRole('img', { name: 'The machine for one row of pixels' });
   for (const part of ['Loop', 'Copier', 'Launcher', 'Spaceships', 'Eater']) {
-    await expect(picture.getByText(part, { exact: true })).toBeVisible();
+    const label = picture.getByText(part, { exact: true });
+    await expect(label).toBeVisible();
+    await page.getByRole('button', { name: part, exact: true }).focus();
+    await expect(label).toHaveClass(/current/);
+    await expect(picture.locator('.cells.current')).toHaveCount(1);
   }
+  await page.getByRole('link', { name: 'Back to your banner' }).click();
+  await expect(page.locator('#text-help')).toContainText('your own pixels', { ignoreCase: true });
+  expect(new URL(page.url()).hash).toBe(hash);
+});
+
+test('runs the examples, but not for those who prefer no motion', async ({ page }) => {
+  const picture = (): Promise<string> =>
+    page.locator('#sample-glider').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await page.goto('/how-it-works.html');
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+  await page.getByRole('button', { name: 'Pause the examples' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play the examples' })).toBeVisible();
 });
 
 test('shows the banner alone from a link, and leads to the editor and back', async ({ page }) => {
@@ -833,13 +915,13 @@ test('shows the banner alone from a link, and leads to the editor and back', asy
   await page.getByRole('radio', { name: 'Bold' }).check();
   await expect(page).toHaveURL(/#text=Hi&type=bold$/);
 
-  const open = page.getByRole('link', { name: 'Open banner' });
-  await open.press('Enter');
+  await openPanel(page, 'share');
+  await page.getByRole('link', { name: 'Open banner' }).press('Enter');
   await expect(page).toHaveURL(/type=bold&view=banner$/);
   await expect(page.locator('#banner')).toBeFocused();
-  await expect(open).toBeHidden();
+  await expect(page.locator('#share')).toBeHidden();
   await page.goBack();
-  await expect(open).toBeFocused();
+  await expect(page.locator('#share')).toBeFocused();
 });
 
 test('goes full screen by keyboard and gives the focus back', async ({ page, isMobile }) => {
@@ -869,6 +951,7 @@ test('runs inside a page that shows through, and can start without motion', asyn
     };
   });
   await ready(page);
+  await openPanel(page, 'share');
   await page.locator('#copy-embed').click();
   const frame = page.frameLocator('iframe');
   await expect(frame.locator('#edit')).toHaveAttribute('target', '_blank');
@@ -900,7 +983,7 @@ test('follows the system into the dark and leaves the banner’s colours alone',
     page.evaluate(() => {
       // The first letter has a stone in the corner.
       const board = document.getElementById('board') as HTMLCanvasElement;
-      const at = 5 * devicePixelRatio;
+      const at = Math.round(board.height / 10 / 2);
       return {
         stone: board.getContext('2d')?.getImageData(at, at, 1, 1).data[1] ?? -1,
         page: getComputedStyle(document.body).backgroundColor,
@@ -915,4 +998,188 @@ test('follows the system into the dark and leaves the banner’s colours alone',
   expect(dark.page).not.toBe(light.page);
   expect(dark.banner).toBe(light.banner);
   expect(page.url()).toBe(link);
+});
+
+test('keeps a chosen theme on every page, and out of the link', async ({ page }) => {
+  const theme = (): Promise<string[]> =>
+    page.evaluate(() => [
+      document.documentElement.dataset.theme ?? '',
+      getComputedStyle(document.documentElement).colorScheme,
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? '',
+    ]);
+  const light = ['light', 'light', '#eef1f2'];
+  const dark = ['dark', 'dark', '#101418'];
+  const button = page.locator('#theme');
+  for (const [system, name, expected] of [
+    ['dark', 'Light', light],
+    ['light', 'Dark', dark],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: system });
+    await page.goto('about:blank');
+    await page.goto('/#text=Hi');
+    const link = page.url();
+    await button.press('Enter');
+    // By keyboard alone, so the switch needs no pointer.
+    await page.locator('#theme-panel').getByRole('radio', { name }).press('Space');
+    expect(await theme()).toEqual(expected);
+    await expect(button).toHaveAccessibleName(`Theme: ${name.toLowerCase()}`);
+    expect(page.url()).toBe(link);
+    await page.reload();
+    expect(await theme()).toEqual(expected);
+    await page.goto('/how-it-works.html');
+    expect(await theme()).toEqual(expected);
+  }
+  await button.click();
+  await page.locator('#theme-panel').getByRole('radio', { name: 'System' }).check();
+  expect(await theme()).toEqual(light);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(theme).toEqual(dark);
+});
+
+test('starts with a preset and changes both colours in one click', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const preset = (name: string): Locator => page.getByRole('button', { name, exact: true });
+  await expect(preset('Phosphor')).toHaveAttribute('aria-pressed', 'true');
+  await preset('Blueprint').click();
+  await expect(preset('Blueprint')).toHaveAttribute('aria-pressed', 'true');
+  await expect(preset('Phosphor')).toHaveAttribute('aria-pressed', 'false');
+  expect(linked(page).palette).toEqual({ cells: '#dcebff', background: '#1f4e8c' });
+
+  await page.goto('about:blank');
+  await page.goto('/#text=Hi');
+  await expect(preset('Golly')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('fits the header, the toolbars and the message where they belong', async ({ page }) => {
+  const heights = (): Promise<Record<string, number>> =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        ['.bar', '.toolbar', '.board-actions', '#undo'].map((name) => [
+          name,
+          document.querySelector(name)?.getBoundingClientRect().height ?? 0,
+        ]),
+      ),
+    );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await expect(page.locator('#text')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#presets')).toBeInViewport({ ratio: 1 });
+  expect((await heights())['.toolbar']).toBeLessThan(60);
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  const phone = await heights();
+  expect(phone['.bar']).toBeLessThan(65);
+  expect(phone['.toolbar']).toBeLessThan(120);
+  expect(phone['.board-actions']).toBe(44);
+  expect(phone['#undo']).toBe(44);
+  // Buttons that no longer fit would run into each other.
+  const overlaps = await page.evaluate(() =>
+    ['.bar', '.board-actions', '.toolbar'].flatMap((name) => {
+      const boxes = Array.from(
+        document.querySelectorAll(`${name} :is(a, button, input)`),
+        (element) => element.getBoundingClientRect(),
+      ).filter(({ width }) => width > 0);
+      return boxes.flatMap((a, i) =>
+        boxes
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              a.left < b.right - 1 &&
+              b.left < a.right - 1 &&
+              a.top < b.bottom - 1 &&
+              b.top < a.bottom - 1,
+          )
+          .map(() => name),
+      );
+    }),
+  );
+  expect(overlaps).toEqual([]);
+});
+
+test('offers play, share and export beside the small banner', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const side = page.locator('#stage-side');
+  await expect(side).toBeHidden();
+  await page.locator('#tape').evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await expect(side).toBeVisible();
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.locator('#banner').focus();
+  await page.keyboard.press('Tab');
+  await expect(side.getByRole('button', { name: 'Pause' })).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  await side.getByRole('button', { name: 'Pause' }).click();
+  await expect(side.getByRole('button', { name: 'Play' })).toBeVisible();
+  await side.getByRole('button', { name: 'Export' }).click();
+  const panel = page.locator('#export-panel');
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download GIF' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('hi.gif');
+  // The banner and the buttons do not cover each other.
+  const boxes = await page.evaluate(() =>
+    ['banner', 'side-play'].map((id) => {
+      const box = document.getElementById(id)?.getBoundingClientRect();
+      return {
+        right: box?.right ?? 0,
+        bottom: box?.bottom ?? 0,
+        left: box?.left ?? 0,
+        top: box?.top ?? 0,
+      };
+    }),
+  );
+  const [banner, play] = boxes;
+  expect(
+    (banner?.right ?? 0) <= (play?.left ?? 0) || (banner?.bottom ?? 0) <= (play?.top ?? 0),
+  ).toBe(true);
+});
+
+test('explains settings on hover, by keyboard and by touch', async ({ page, isMobile }) => {
+  await page.goto('/#text=Hi');
+  const info = page.getByRole('button', { name: 'About what to show' });
+  const text = page.locator('#crop-help');
+  await expect(info).toHaveAccessibleDescription(/machine on the right/);
+  if (isMobile) await info.tap();
+  else await info.hover();
+  await expect(text).toBeVisible();
+  if (isMobile) await info.tap();
+  else await page.mouse.move(0, 0);
+  await expect(text).toBeHidden();
+  await info.press('Enter');
+  await expect(text).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(text).toBeHidden();
+});
+
+test('lists the keys in a dialog', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Phones have no use for the list');
+  await page.goto('/#text=Hi');
+  const open = page.getByRole('button', { name: 'Keyboard shortcuts' });
+  await open.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dialog).toContainText('Back or on one generation');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test('shows warnings without moving the settings', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const top = (): Promise<number> =>
+    page.locator('#tape').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  await page.goto('/#text=Hi&cells=ffffff');
+  await expect(page.locator('#color-warning')).toContainText('same colour');
+  expect(await top()).toBe(before);
+  await page.getByLabel('Message', { exact: true }).fill('Üß漢 quick brown foxes jump over dogs');
+  await expect(page.locator('#text-help')).toHaveClass(/warning/);
+  expect(
+    await page.locator('#gap').evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeGreaterThan(0);
 });

@@ -1,78 +1,108 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* The stones themselves. They stay the same in the dark, for what goes with a colour that the
    * user picked and not with the page. */
-  --color-slate: oklch(21% 0.014 255);
-  --color-slate-2: oklch(31% 0.018 250);
-  --color-clam: oklch(97.5% 0.006 95);
-  --color-check: oklch(93.5% 0.008 95);
+  --color-slate: #15191f;
+  --color-slate-2: #2b323a;
+  --color-clam: #f7f6f0;
+  --color-check: #e8e8e3;
   --checks: repeating-conic-gradient(var(--color-check) 0 25%, var(--color-clam) 0 50%) 0 0 / 16px
     16px;
   --checks-dark: repeating-conic-gradient(var(--color-slate-2) 0 25%, var(--color-slate) 0 50%) 0
     0 / 16px 16px;
 
-  /* Kaya, the yellow wood of a Go board, with slate for ink and shell for what is written on. */
-  --color-paper: oklch(80% 0.095 82);
-  --color-paper-2: oklch(86% 0.08 84);
-  --color-paper-3: oklch(74% 0.095 80);
-  --color-ink: var(--color-slate);
-  --color-ink-2: var(--color-slate-2);
-  --color-muted: oklch(36% 0.035 70);
-  --color-rule: oklch(56% 0.075 76);
-  --color-accent: var(--color-ink);
-  --color-accent-ink: var(--color-shell);
-  --color-shell: var(--color-clam);
-  --color-shade: oklch(21% 0.014 255 / 45%);
-  --color-focus: oklch(38% 0.15 262);
-  --color-error: oklch(42% 0.17 27);
+  /* Neutral greys, and one green for what matters. `page` lies under the panels, `sunken` is for
+   * what is hovered or set back on them. */
+  --color-page: #eef1f2;
+  --color-panel: #ffffff;
+  --color-sunken: #e6eaec;
+  --color-pressed: #d6dcdf;
+  /* `line` only separates; `border` marks a control and has a contrast of 3:1. */
+  --color-line: #d5dbde;
+  --color-border: #7b8791;
+  --color-text: #15191f;
+  --color-muted: #535d67;
+  --color-accent: #17694f;
+  --color-accent-2: #0f4f3b;
+  --color-accent-ink: #ffffff;
+  --color-focus: var(--color-accent);
+  --color-error: #a3271b;
+  --color-warning: #7a4b00;
+  --color-warning-back: #fff1d1;
+  --color-shade: rgb(21 25 31 / 28%);
 
-  --font-body: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-body);
+  /* Kaya, the yellow wood of a Go board, only for the pixel board. */
+  --color-wood: oklch(86% 0.08 84);
+  --color-wood-line: oklch(56% 0.075 76);
+  --color-stone: var(--color-slate);
+  --color-wood-focus: oklch(38% 0.15 262);
 
+  --font-body: 'Golos Text', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Pixelify Sans', var(--font-body);
+
+  /* Three of them make the page: `xs` inside a setting, `md` between settings, `lg` between
+   * groups. */
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;
   --space-sm: 12px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 40px;
-  --space-3xl: 96px;
+  --space-md: 20px;
+  --space-lg: 32px;
+  --space-xl: 48px;
+  --space-2xl: 64px;
 
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-xl: 1.44rem;
-  --text-2xl: 2.074rem;
+  /* Page title, section heading, running text and fields, label, help. */
+  --text-title: 2rem;
+  --text-heading: 1.25rem;
+  --text-body: 1rem;
+  --text-label: 0.9375rem;
+  --text-help: 0.8125rem;
+  --weight-normal: 400;
+  --weight-strong: 600;
 
   --control: 40px;
   --loupe: 200px;
   --picker: 280px;
+  --header: 64px;
   --stage: clamp(200px, 40dvh, 360px);
   /* What stays in view while scrolling. `svh` keeps it still when a phone hides its address bar. */
   --stage-compact: clamp(112px, 20svh, 180px);
   --container: 1440px;
   --gutter: 40px;
+  --panel-padding: 20px;
   --radius: 6px;
   --radius-inner: 3px;
+  --radius-panel: 10px;
   --radius-round: 999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;
 }
-/* The same board at night: the wood is stained dark, and slate and shell change places. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: oklch(28% 0.035 72);
-    --color-paper-2: oklch(34% 0.042 74);
-    --color-paper-3: oklch(22% 0.028 70);
-    --color-ink: oklch(94% 0.012 90);
-    --color-ink-2: oklch(84% 0.02 88);
-    --color-muted: oklch(79% 0.045 80);
-    --color-rule: oklch(62% 0.06 76);
-    --color-shell: oklch(19% 0.014 255);
-    --color-shade: oklch(0% 0 0 / 60%);
-    --color-focus: oklch(80% 0.11 245);
-    --color-error: oklch(79% 0.12 27);
-  }
+/* Set before the first paint by the script in `site-shell.ts`, from the switch or the system. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-page: #101418;
+  --color-panel: #1a2026;
+  --color-sunken: #262e36;
+  --color-pressed: #333d46;
+  --color-line: #303a43;
+  --color-border: #6c7883;
+  --color-text: #e9edef;
+  --color-muted: #a3aeb8;
+  --color-accent: #6fcfa6;
+  --color-accent-2: #95e0c0;
+  --color-accent-ink: #0d1512;
+  --color-error: #ff9c8c;
+  --color-warning: #f4c56a;
+  --color-warning-back: #38290c;
+  --color-shade: rgb(0 0 0 / 60%);
+
+  /* The same board at night: the wood is stained dark, and slate and shell change places. */
+  --color-wood: oklch(34% 0.042 74);
+  --color-wood-line: oklch(62% 0.06 76);
+  --color-stone: oklch(94% 0.012 90);
+  --color-wood-focus: oklch(80% 0.11 245);
 }
 @media (max-width: 60rem) {
   :root {
@@ -82,10 +112,13 @@
 @media (max-width: 40rem) {
   :root {
     --gutter: 16px;
+    --panel-padding: 12px;
     --control: 44px;
     --loupe: 160px;
+    --header: 56px;
     --stage: 220px;
-    --stage-compact: 112px;
+    /* The small banner, and a row of buttons under it. */
+    --stage-compact: 148px;
   }
 }
 /* Too short to give any of it away, such as a page zoomed in very far. */

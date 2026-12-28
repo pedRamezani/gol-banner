@@ -11,6 +11,7 @@ import {
 } from '../src/render/color';
 import { encodeGif } from '../src/render/gif';
 import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster';
+import { PHOSPHOR } from '../src/ui/presets';
 import {
   DEFAULTS,
   decodeSettings,
@@ -194,8 +195,8 @@ describe('settings in the URL', () => {
 
   it('starts with a readable tape on narrow screens, and only without a link', () => {
     const start = startSettings('', true);
-    expect(start).toEqual({ ...DEFAULTS, crop: 'tape', tapeColumns: 45 });
-    expect(startSettings('', false)).toEqual(DEFAULTS);
+    expect(start).toEqual({ ...DEFAULTS, palette: PHOSPHOR, crop: 'tape', tapeColumns: 45 });
+    expect(startSettings('', false)).toEqual({ ...DEFAULTS, palette: PHOSPHOR });
     for (const settings of [DEFAULTS, start]) {
       const link = `#${encodeSettings(settings)}`;
       expect(startSettings(link, true)).toEqual(settings);

@@ -1,5 +1,6 @@
 import { getPixel, hasSquare, withLine, type Bitmap, type Point } from '../ticker/bitmap';
 import { byId, context2d } from './dom';
+import { THEME_EVENT } from './theme';
 
 interface Listeners {
   /** A stroke is about to change the bitmap. */
@@ -7,8 +8,8 @@ interface Listeners {
   readonly onChange: (bitmap: Bitmap) => void;
 }
 
-const MIN_CELL = 10;
-const MAX_CELL = 24;
+/** Below this the board scrolls sideways. */
+const MIN_CELL = 9;
 
 /** The message as stones on a Go board. Click, drag, or use the keyboard to edit. */
 export class Board {
@@ -71,7 +72,7 @@ export class Board {
       this.#draw();
     }).observe(this.#scroller);
     // The colours come from the theme.
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    document.addEventListener(THEME_EVENT, () => {
       this.#draw();
     });
   }
@@ -162,8 +163,7 @@ export class Board {
   #draw(): void {
     const { columns, rows } = this.#bitmap;
     if (this.#placing === null) {
-      const fit = Math.floor(this.#scroller.clientWidth / columns);
-      this.#cell = Math.min(MAX_CELL, Math.max(MIN_CELL, fit));
+      this.#cell = Math.max(MIN_CELL, this.#scroller.clientWidth / columns);
     }
     const cell = this.#cell;
     const ratio = devicePixelRatio;
@@ -179,7 +179,7 @@ export class Board {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
 
-    context.strokeStyle = style.getPropertyValue('--color-rule');
+    context.strokeStyle = style.getPropertyValue('--color-wood-line');
     context.lineWidth = 1;
     context.beginPath();
     for (let x = 0; x < columns; x++) {
@@ -194,7 +194,7 @@ export class Board {
     }
     context.stroke();
 
-    context.fillStyle = style.getPropertyValue('--color-ink');
+    context.fillStyle = style.getPropertyValue('--color-stone');
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < columns; x++) {
         if (!getPixel(this.#bitmap, x, y)) continue;
@@ -206,7 +206,7 @@ export class Board {
 
     if (this.#canvas.matches(':focus-visible')) {
       const { column, row } = this.#cursor;
-      context.strokeStyle = style.getPropertyValue('--color-focus');
+      context.strokeStyle = style.getPropertyValue('--color-wood-focus');
       context.lineWidth = 2;
       context.strokeRect(column * cell + 1, row * cell + 1, cell - 1, cell - 1);
     }

@@ -1,9 +1,9 @@
 import { byId } from './dom';
-import { setIcon } from './icons';
+import { setIconLabel } from './icons';
+import { toast } from './toast';
 
 /** How long the controls stay after the last sign of the user. */
 const REST_MS = 2500;
-const REFUSAL_MS = 1600;
 const root = document.documentElement;
 
 /**
@@ -32,17 +32,18 @@ export class Solo {
       button.addEventListener('click', () => {
         if (!this.active) this.#origin = button;
         this.#switchFullScreen().catch(() => {
-          // Browsers may refuse, and only the button in the editor has room to say so.
-          setIcon(open, 'scale', 'Not available');
-          setTimeout(() => {
-            setIcon(open, 'scale', 'Full screen');
-          }, REFUSAL_MS);
+          toast('This browser does not allow full screen here.');
         });
       });
     }
     const link = byId('open-banner', HTMLAnchorElement);
-    link.addEventListener('click', () => {
-      this.#origin = link;
+    const panel = byId('share-panel', HTMLElement);
+    link.addEventListener('click', (event) => {
+      // In a new tab, this page stays as it is.
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      // Closing the panel gives the focus back to the button that opened it.
+      panel.hidePopover();
+      if (document.activeElement instanceof HTMLElement) this.#origin = document.activeElement;
     });
     // In a frame, the editor belongs in a tab of its own.
     if (root.classList.contains('embedded')) byId('edit', HTMLAnchorElement).target = '_blank';
@@ -79,10 +80,7 @@ export class Solo {
   }
 
   setPlaying(playing: boolean): void {
-    const label = playing ? 'Pause' : 'Play';
-    setIcon(this.#play, playing ? 'pause' : 'play');
-    this.#play.ariaLabel = label;
-    this.#play.title = label;
+    setIconLabel(this.#play, playing ? 'pause' : 'play', playing ? 'Pause' : 'Play');
     // The styles keep the controls of a paused banner in view.
     this.#stage.classList.toggle('paused', !playing);
   }
@@ -104,16 +102,16 @@ export class Solo {
       return;
     }
     window.scrollTo(0, this.#scroll);
-    (this.#origin ?? this.#banner).focus({ preventScroll: true });
+    this.#origin?.focus({ preventScroll: true });
+    // The buttons next to the small banner may not be back yet.
+    if (document.activeElement !== this.#origin) this.#banner.focus({ preventScroll: true });
     this.#origin = null;
   }
 
   #syncToggle(): void {
     const full = document.fullscreenElement !== null;
     const label = full ? 'Exit full screen' : 'Full screen';
-    setIcon(this.#toggle, full ? 'collapse' : 'scale');
-    this.#toggle.ariaLabel = label;
-    this.#toggle.title = label;
+    setIconLabel(this.#toggle, full ? 'collapse' : 'scale', label);
   }
 
   #wake(): void {

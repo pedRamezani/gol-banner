@@ -33,6 +33,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@fontsource-variable/golos-text": "^6.0.0"
+    "@fontsource-variable/golos-text": "^6.0.0",
+    "@fontsource-variable/pixelify-sans": "^6.0.0"
   }
 }

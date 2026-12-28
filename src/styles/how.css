@@ -1,0 +1,167 @@
+/* How it works */
+.how {
+  display: grid;
+  gap: var(--space-xl);
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: var(--space-lg) var(--gutter) var(--space-xl);
+}
+.how h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  line-height: 1.1;
+}
+.prose,
+.how-section {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.prose {
+  max-width: 65ch;
+}
+.prose ul {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-inline-start: var(--space-md);
+}
+.samples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 2.55fr);
+  gap: var(--space-md);
+  inline-size: 100%;
+}
+.samples figure {
+  min-width: 0;
+  margin: 0;
+}
+.samples canvas {
+  display: block;
+  inline-size: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+}
+.samples figcaption {
+  margin-block-start: var(--space-xs);
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+.samples strong {
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
+}
+
+/* The picture stays in view while the steps beside it scroll by. */
+.walk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-lg);
+  inline-size: 100%;
+}
+.walk-picture {
+  position: sticky;
+  inset-block-start: var(--space-md);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+}
+.walk-steps {
+  display: grid;
+  gap: var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.walk-steps li {
+  padding: var(--space-md);
+  border-inline-start: 3px solid var(--color-line);
+  counter-increment: step;
+}
+.walk-steps li.current {
+  border-color: var(--color-accent);
+  background: var(--color-panel);
+}
+.walk-steps button {
+  padding: 0 0 var(--space-2xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.walk-steps button::before {
+  content: counter(step) '. ';
+}
+.diagram {
+  position: relative;
+  max-inline-size: calc((100dvh - 6rem) * 206 / 194);
+  margin-inline: auto;
+  aspect-ratio: 206 / 194;
+}
+.diagram svg {
+  display: block;
+  inline-size: 100%;
+}
+.diagram .cells {
+  fill: var(--color-border);
+}
+.diagram .cells.current {
+  fill: var(--color-accent);
+}
+.diagram :is(.part, .arrows) {
+  fill: none;
+  stroke: var(--color-border);
+  vector-effect: non-scaling-stroke;
+}
+.diagram .part {
+  stroke-dasharray: 4 4;
+}
+.diagram .part.current {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+.diagram span {
+  position: absolute;
+  translate: 0 -50%;
+  font-size: var(--text-help);
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+}
+.diagram span.current {
+  color: var(--color-accent);
+}
+.diagram .middle {
+  translate: -50% -50%;
+}
+.diagram .right {
+  translate: -100% -50%;
+}
+
+@media (max-width: 52rem) {
+  .samples,
+  .walk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .walk {
+    gap: var(--space-md);
+  }
+  .walk-picture {
+    inset-block-start: var(--space-xs);
+    z-index: 1;
+    padding: var(--space-xs);
+  }
+  .diagram {
+    max-inline-size: calc(42svh * 206 / 194);
+  }
+  .samples figure:not(:last-child) canvas {
+    inline-size: 60%;
+  }
+}

@@ -4,58 +4,62 @@ import { pictureSize } from '../render/raster';
 import { canEncodeVideo } from '../render/video';
 import { PERIOD } from '../ticker/machine';
 import type { DrawRequest } from '../worker/protocol';
-import { byId, context2d, copyText, download } from './dom';
+import { byId, context2d, copyText, download, radios } from './dom';
 import { setIcon } from './icons';
-import type { Settings } from './settings';
+import { SCALES, type Settings } from './settings';
 import type { Run, Simulation } from './simulation';
 
 /** Where sites start to reject a GIF: the limits X documents, in pixels, frames and both. */
 const GIF_LIMITS = { width: 1280, height: 1080, frames: 350, pixels: 300_000_000 };
-const VIDEO_ICON = 'movie';
+const FORMATS = ['gif', 'video', 'png', 'rle'] as const;
+export type Format = (typeof FORMATS)[number];
+const NAMES: Readonly<Record<Format, string>> = {
+  gif: 'GIF',
+  video: 'video',
+  png: 'PNG',
+  rle: 'RLE',
+};
 const number = new Intl.NumberFormat('en');
 
-/** The buttons that save or copy the banner, and what they say about the result. */
+/** The panel that saves or copies the banner, and what it says about the result. */
 export class Exports {
   readonly #simulation: Simulation;
   /** The banner at one pixel per dot. */
   readonly #picture: HTMLCanvasElement;
   readonly #size = byId('export-size', HTMLElement);
+  readonly #warning = byId('export-warning', HTMLElement);
   readonly #status = byId('export-status', HTMLElement);
-  readonly #gif = byId('save-gif', HTMLButtonElement);
-  readonly #video = byId('save-video', HTMLButtonElement);
-  readonly #png = byId('save-png', HTMLButtonElement);
-  readonly #rle = byId('save-rle', HTMLButtonElement);
+  readonly #download = byId('download', HTMLButtonElement);
   readonly #copyRle = byId('copy-rle', HTMLButtonElement);
   #settings: Settings;
   #run: Run | null = null;
   #ready = false;
-  /** Whether the worker is drawing a file. It draws one at a time. */
-  #drawing = false;
+  #format: Format = 'gif';
+  /** What the worker is drawing. It draws one file at a time. */
+  #drawing: Format | null = null;
+  /** How much of the video is done, from 0 to 1. */
+  #share = 0;
 
   constructor(simulation: Simulation, picture: HTMLCanvasElement, settings: Settings) {
     this.#simulation = simulation;
     this.#picture = picture;
     this.#settings = settings;
-    this.#gif.addEventListener('click', () => {
-      void this.#save(this.#gif, 'GIF', async (request) => {
-        const data = await simulation.gif(request);
-        return { data, type: 'image/gif', extension: 'gif' };
+    for (const radio of radios('format')) {
+      // Browsers may restore the format of an earlier visit.
+      radio.checked = radio.value === this.#format;
+      radio.addEventListener('change', () => {
+        this.#format = FORMATS.find((format) => format === radio.value) ?? this.#format;
+        this.#sync();
       });
-    });
-    this.#video.addEventListener('click', () => {
-      void this.#saveVideo();
-    });
-    this.#png.addEventListener('click', () => {
-      this.#savePng();
-    });
-    this.#rle.addEventListener('click', () => {
-      download(this.#pattern(), 'text/plain', this.#filename('rle'));
+    }
+    this.#download.addEventListener('click', () => {
+      this.#start();
     });
     this.#copyRle.addEventListener('click', () => {
-      copyText(this.#copyRle, () => this.#pattern(), 'Copy RLE');
+      copyText(this.#copyRle, () => this.#pattern(), 'Copy RLE', this.#status);
     });
     void canEncodeVideo().then((can) => {
-      this.#video.hidden = !can;
+      byId('format-video', HTMLElement).hidden = !can;
     });
   }
 
@@ -69,30 +73,76 @@ export class Exports {
     this.#settings = settings;
     this.#run = run;
     this.#ready = ready && run !== null;
-    this.#syncButtons();
-    const text = run === null ? '' : describeExport(settings, run);
-    if (this.#size.textContent !== text) this.#size.textContent = text;
+    this.#sync();
   }
 
-  #syncButtons(): void {
-    for (const button of [this.#png, this.#rle, this.#copyRle]) button.disabled = !this.#ready;
-    for (const button of [this.#gif, this.#video]) button.disabled = !this.#ready || this.#drawing;
+  #sync(): void {
+    const format = this.#format;
+    const isPicture = format !== 'rle';
+    byId('scale-field', HTMLElement).hidden = !isPicture;
+    this.#copyRle.hidden = isPicture;
+    this.#copyRle.disabled = !this.#ready;
+    const busy = this.#drawing !== null && (format === 'gif' || format === 'video');
+    this.#download.disabled = !this.#ready || busy;
+    this.#syncLabel();
+
+    const run = this.#run;
+    for (const scale of SCALES) {
+      const { width, height } = run
+        ? pictureSize(run.field, { ...this.#settings, scale })
+        : { width: 0, height: 0 };
+      write(
+        byId(`scale-${String(scale)}`, HTMLElement),
+        run ? `${dots(width)} × ${dots(height)}` : '',
+      );
+    }
+    const { size, warning } = run
+      ? describeExport(format, this.#settings, run)
+      : { size: '', warning: '' };
+    write(this.#size, size);
+    write(this.#warning, warning);
+    this.#warning.hidden = warning === '';
   }
 
-  async #saveVideo(): Promise<void> {
-    await this.#save(this.#video, 'video', async (request) => {
-      const { data, container } = await this.#simulation.video(request, (share) => {
-        // On the button and not in the status, which would read out every step.
-        setIcon(this.#video, VIDEO_ICON, `Video ${String(Math.floor(share * 100))}%`);
-      });
-      return { data, type: `video/${container}`, extension: container };
-    });
-    setIcon(this.#video, VIDEO_ICON, 'Video');
+  /** On the button and not in the status, which would read out every step. */
+  #syncLabel(): void {
+    let label = `Download ${NAMES[this.#format]}`;
+    if (this.#drawing === this.#format) {
+      const done = this.#format === 'video' ? ` ${String(Math.floor(this.#share * 100))}%` : '';
+      label = `Drawing${done}`;
+    }
+    if (this.#download.textContent.trim() !== label) setIcon(this.#download, 'download', label);
+  }
+
+  #start(): void {
+    switch (this.#format) {
+      case 'gif':
+        void this.#save('gif', async (request) => {
+          const data = await this.#simulation.gif(request);
+          return { data, type: 'image/gif', extension: 'gif' };
+        });
+        break;
+      case 'video':
+        void this.#save('video', async (request) => {
+          const { data, container } = await this.#simulation.video(request, (share) => {
+            this.#share = share;
+            this.#syncLabel();
+          });
+          return { data, type: `video/${container}`, extension: container };
+        });
+        break;
+      case 'png':
+        this.#savePng();
+        break;
+      case 'rle':
+        download(this.#pattern(), 'text/plain', this.#filename('rle'));
+        this.#status.textContent = `Saved ${this.#filename('rle')}`;
+        break;
+    }
   }
 
   async #save(
-    button: HTMLButtonElement,
-    kind: string,
+    format: Format,
     draw: (
       request: DrawRequest,
     ) => Promise<{ data: Uint8Array<ArrayBuffer>; type: string; extension: string }>,
@@ -101,10 +151,11 @@ export class Exports {
     const { crop, cellsPerDot, scale, palette } = this.#settings;
     // The settings may move on while the file is drawn.
     const name = this.#filename('');
-    const focused = document.activeElement === button;
-    this.#drawing = true;
-    this.#syncButtons();
-    this.#status.textContent = `Drawing the ${kind}`;
+    const focused = document.activeElement === this.#download;
+    this.#drawing = format;
+    this.#share = 0;
+    this.#sync();
+    this.#status.textContent = `Drawing the ${NAMES[format]}`;
     try {
       const { data, type, extension } = await draw({
         crop,
@@ -117,12 +168,13 @@ export class Exports {
       const size = number.format(Math.ceil(data.length / 1024));
       this.#status.textContent = `Saved ${name}${extension}, ${size} KB`;
     } catch (error) {
-      this.#status.textContent = error instanceof Error ? error.message : `The ${kind} failed`;
+      this.#status.textContent =
+        error instanceof Error ? error.message : `The ${NAMES[format]} failed`;
     }
-    this.#drawing = false;
-    this.#syncButtons();
+    this.#drawing = null;
+    this.#sync();
     // Browsers take the focus from a button that gets disabled.
-    if (focused && document.activeElement === document.body) button.focus();
+    if (focused && document.activeElement === document.body) this.#download.focus();
   }
 
   #savePng(): void {
@@ -135,7 +187,12 @@ export class Exports {
     context.imageSmoothingEnabled = false;
     context.drawImage(this.#picture, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
-      if (blob) download(blob, 'image/png', this.#filename('png'));
+      if (!blob) {
+        this.#status.textContent = 'The PNG failed';
+        return;
+      }
+      download(blob, 'image/png', this.#filename('png'));
+      this.#status.textContent = `Saved ${this.#filename('png')}`;
     });
   }
 
@@ -162,24 +219,40 @@ export class Exports {
   }
 }
 
-/** The size and duration of the files, and what to know before drawing them. */
+function dots(count: number): string {
+  // Without a separator, as image programs write it.
+  return String(count);
+}
+
+/** Screen readers may repeat a text that is written again, even if it is the same. */
+function write(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** The size and duration of a file, and what to know before making it. */
 export function describeExport(
+  format: Format,
   settings: Pick<Settings, 'crop' | 'cellsPerDot' | 'scale' | 'palette'>,
   { field, plan }: Pick<Run, 'field' | 'plan'>,
-): string {
+): { size: string; warning: string } {
+  if (format === 'rle') {
+    const cells = `${number.format(field.width)} × ${number.format(field.height)} cells`;
+    return { size: `The whole machine for Golly, ${cells}`, warning: '' };
+  }
   const { width, height } = pictureSize(field, settings);
+  const pixels = `${dots(width)} × ${dots(height)} pixels`;
+  if (format === 'png') return { size: `${pixels}, the picture on show`, warning: '' };
   const { frames, delay } = plan;
   const seconds = number.format(Math.round((frames * delay) / 10) / 10);
-  const notes = [`${number.format(width)} × ${number.format(height)} pixels, ${seconds} seconds.`];
-  if (width > GIF_LIMITS.width || height > GIF_LIMITS.height) {
-    notes.push('Some sites reject GIFs this large.');
-  } else if (frames > GIF_LIMITS.frames || width * height * frames > GIF_LIMITS.pixels) {
-    notes.push('Some sites reject GIFs this long.');
-  }
+  const size = `${pixels}, ${seconds} seconds`;
   const { cells, background } = settings.palette;
-  if (background === null) {
+  if (format === 'video') {
     const color = backdrop(cells) === '#ffffff' ? 'white' : 'black';
-    notes.push(`Videos get a ${color} background.`);
+    return { size, warning: background === null ? `Videos get a ${color} background.` : '' };
   }
-  return notes.join(' ');
+  if (width > GIF_LIMITS.width || height > GIF_LIMITS.height) {
+    return { size, warning: 'Some sites reject GIFs this large.' };
+  }
+  const isLong = frames > GIF_LIMITS.frames || width * height * frames > GIF_LIMITS.pixels;
+  return { size, warning: isLong ? 'Some sites reject GIFs this long.' : '' };
 }

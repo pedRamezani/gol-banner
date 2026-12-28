@@ -28,17 +28,23 @@ export function download(data: BlobPart, type: string, filename: string): void {
   }, 10_000);
 }
 
-/** Put a text on the clipboard, and say on the button whether that worked. */
+/**
+ * Put a text on the clipboard, and say on the button whether that worked. Screen readers hear it
+ * from the status.
+ */
 export function copyText(
   button: HTMLButtonElement,
   text: () => string,
   label: string,
+  status: HTMLElement,
   idle: IconName = 'copy',
 ): void {
   const report = (icon: IconName, result: string): void => {
     setIcon(button, icon, result);
+    status.textContent = result;
     setTimeout(() => {
       setIcon(button, idle, label);
+      if (status.textContent === result) status.textContent = '';
     }, 1600);
   };
   // Without HTTPS there is no clipboard at all, which throws before there is a promise.
