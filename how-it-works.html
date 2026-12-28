@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How it works: the Game of Life machine behind GoL Banner</title>
+    <meta
+      name="description"
+      content="Gliders, a copier, a launcher and an eater: how a machine made of Game of Life cells prints a message, with a labelled picture and small running examples."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="How it works: the Game of Life machine behind GoL Banner" />
+    <meta
+      property="og:description"
+      content="Gliders, a copier, a launcher and an eater: how a machine made of Game of Life cells prints a message, with a labelled picture and small running examples."
+    />
+    <!-- shell:head -->
+    <script type="module" src="/src/how.ts"></script>
+  </head>
+  <body>
+    <!-- shell:header
+    <a class="button primary" href="./" data-carry data-icon="edit"><span class="button-text">Make a banner</span></a>
+    -->
+
+    <main class="how">
+      <div class="prose">
+        <h1>How it works</h1>
+        <p>
+          The Game of Life is a grid of cells that are either alive or dead. Nobody plays it: two
+          rules, chosen by the mathematician John Conway in 1970, turn each generation of cells into
+          the next. They only look at the eight cells around a cell, its neighbours.
+        </p>
+        <ul>
+          <li>A living cell stays alive if it has two or three living neighbours.</li>
+          <li>A dead cell comes alive if it has exactly three.</li>
+        </ul>
+        <p>
+          All other cells are dead in the next generation. Conway’s group first worked this out by
+          hand, with stones on a Go board, which is why you draw on one in the editor.
+        </p>
+      </div>
+
+      <section class="how-section" aria-labelledby="shapes">
+        <div class="prose">
+          <h2 id="shapes">Shapes that move</h2>
+          <p>
+            Under these rules some small shapes travel across the grid, and others change them when
+            they meet. The banner is a machine made of such shapes. It gets a starting pattern, and
+            the two rules do the rest.
+          </p>
+        </div>
+        <div class="samples">
+          <figure>
+            <canvas
+              id="sample-glider"
+              role="img"
+              aria-label="A glider, five cells that move diagonally"
+            ></canvas>
+            <figcaption>
+              <strong>Glider.</strong> Five cells that move one square diagonally every four
+              generations.
+            </figcaption>
+          </figure>
+          <figure>
+            <canvas
+              id="sample-spaceship"
+              role="img"
+              aria-label="A spaceship that flies to the left"
+            ></canvas>
+            <figcaption>
+              <strong>Spaceship.</strong> Flies straight, two squares every four generations. The
+              dots of your message are made of these.
+            </figcaption>
+          </figure>
+          <figure>
+            <canvas
+              id="sample-eater"
+              role="img"
+              aria-label="Spaceships that disappear when they reach an eater"
+            ></canvas>
+            <figcaption>
+              <strong>Eater.</strong> Destroys each spaceship that hits it, and is whole again
+              before the next one comes.
+            </figcaption>
+          </figure>
+        </div>
+        <button type="button" class="button small" id="samples-play" data-icon="pause">
+          Pause the examples
+        </button>
+      </section>
+
+      <section class="how-section" aria-labelledby="machine">
+        <div class="prose">
+          <h2 id="machine">The machine for one row</h2>
+          <p>
+            Every row of pixels in your message has its own copy of this machine. In the lower half
+            of the banner the copies are upside down. The picture shows one, with a short message
+            and a short tape.
+          </p>
+        </div>
+        <div class="walk">
+          <div class="walk-picture">
+            <div
+              id="diagram"
+              class="diagram"
+              role="img"
+              aria-label="The machine for one row of pixels, drawn cell by cell. A long, narrow loop of gliders runs from the lower left to the upper right. The copier is at its lower end. The launcher is to the right of the copier, and a line of spaceships leads from it to the eater at the far left."
+            ></div>
+          </div>
+          <ol class="walk-steps" id="steps">
+            <li data-part="loop">
+              <h3><button type="button">Loop</button></h3>
+              <p>
+                The small shapes are gliders. Each one is a lit pixel of your message, and a gap is
+                a dark one. They fly up on the right, turn round at the top and come down on the
+                left.
+              </p>
+            </li>
+            <li data-part="copier">
+              <h3><button type="button">Copier</button></h3>
+              <p>
+                It turns each glider that arrives into two. One goes up the loop again, so the
+                message repeats. The other flies on to the launcher.
+              </p>
+            </li>
+            <li data-part="launcher">
+              <h3><button type="button">Launcher</button></h3>
+              <p>It turns that glider into a spaceship.</p>
+            </li>
+            <li data-part="spaceships">
+              <h3><button type="button">Spaceships</button></h3>
+              <p>
+                They fly left in a line, the tape. The tapes of all rows together show your message.
+              </p>
+            </li>
+            <li data-part="eater">
+              <h3><button type="button">Eater</button></h3>
+              <p>It ends the tape. Without it, the spaceships would fly on forever.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <div class="prose how-section">
+        <h2>Find it in your banner</h2>
+        <p>
+          In the editor, choose “Whole machine” under “Show” and look at the parts with the
+          magnifier. Or export the RLE file and run the machine in Golly.
+        </p>
+        <p>
+          <a class="button primary" href="./" data-carry data-icon="edit">Back to your banner</a>
+        </p>
+      </div>
+
+      <section class="prose how-section" aria-labelledby="credits">
+        <h2 id="credits">Credits</h2>
+        <p>
+          The machine is the ticker tape gun from
+          <a href="https://golly.sourceforge.io/">Golly</a>, built by Brice Due in 2005 and modified
+          by Dave Greene in 2006. Its memory loops come from Alan Hensel’s decimal counter of 1994.
+        </p>
+        <p>
+          The icons are <a href="https://pixelarticons.com/">Pixelarticons</a>, and the typefaces
+          are Golos Text and Pixelify Sans.
+        </p>
+      </section>
+    </main>
+
+    <!-- shell:footer -->
+  </body>
+</html>

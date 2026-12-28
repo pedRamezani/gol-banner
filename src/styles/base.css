@@ -8,26 +8,29 @@ body {
   overflow-x: clip;
 }
 html {
-  scrollbar-color: var(--color-muted) var(--color-paper);
+  scrollbar-color: var(--color-muted) var(--color-page);
   scroll-padding-top: calc(var(--stage-compact) + var(--space-lg));
 }
 body {
   margin: 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--color-page);
+  color: var(--color-text);
   font-family: var(--font-body);
-  font-size: var(--text-md);
+  font-size: var(--text-body);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   caret-color: var(--color-accent);
 }
 ::selection {
   background: color-mix(in oklab, var(--color-accent) 22%, transparent);
-  color: var(--color-ink);
+  color: var(--color-text);
 }
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+p a:not([class]) {
+  color: var(--color-accent);
 }
 a {
   color: inherit;
@@ -38,11 +41,15 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--font-display);
+  font-weight: var(--weight-strong);
   font-synthesis: none;
+  line-height: 1.2;
   overflow-wrap: break-word;
   min-width: 0;
   text-wrap: balance;
+}
+h2 {
+  font-size: var(--text-heading);
 }
 p {
   margin: 0;

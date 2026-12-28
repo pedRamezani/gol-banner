@@ -1,4 +1,3 @@
-import '@fontsource-variable/golos-text';
 import {
   createBitmap,
   inkWidth,
@@ -8,22 +7,24 @@ import {
   type Bitmap,
   type Point,
 } from './ticker/bitmap';
+import { EXAMPLES } from './ticker/examples';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
-import { GOLLY_ARTWORK } from './ticker/golly';
 import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
 import { describeContrast } from './render/color';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
-import { drawDiagram } from './ui/diagram';
 import { byId, copyText, radios } from './ui/dom';
 import { embedCode } from './ui/embed';
 import { Exports } from './ui/exports';
-import { placeIcons, setIcon } from './ui/icons';
+import { setIcon, setIconLabel } from './ui/icons';
+import { pixelPicture } from './ui/pixels';
 import { loopOf, Player } from './ui/player';
+import { isPreset, PRESETS } from './ui/presets';
 import { Replay } from './ui/replay';
 import {
   decodeSettings,
+  DEFAULTS,
   encodeBannerView,
   encodeSettings,
   GAP,
@@ -32,14 +33,18 @@ import {
   startSettings,
   type Settings,
 } from './ui/settings';
+import { carrySettings, setUpShell } from './ui/shell';
 import { Simulation, type Run } from './ui/simulation';
 import { Solo } from './ui/solo';
 import { Stage } from './ui/stage';
+import { toast } from './ui/toast';
 
 const REBUILD_DELAY_MS = 120;
 /** Long enough that dragging through colours does not announce every step. */
 const WARNING_DELAY_MS = 400;
 const UNDO_LIMIT = 100;
+/** Drawings fill their columns, so they need less space between repeats than letters. */
+const EXAMPLE_GAP = 4;
 const number = new Intl.NumberFormat('en');
 
 const controls = byId('controls', HTMLFormElement);
@@ -52,10 +57,13 @@ const tapeValue = byId('tape-value', HTMLElement);
 const galaxies = byId('galaxies', HTMLInputElement);
 const banner = byId('banner', HTMLCanvasElement);
 const play = byId('play', HTMLButtonElement);
+const sidePlay = byId('side-play', HTMLButtonElement);
 const seek = byId('seek', HTMLInputElement);
 const jump = byId('jump', HTMLFormElement);
 const jumpTo = byId('jump-to', HTMLInputElement);
+const jumpLoop = byId('jump-loop', HTMLElement);
 const readout = byId('readout', HTMLOutputElement);
+const cellCount = byId('cell-count', HTMLElement);
 const undo = byId('undo', HTMLButtonElement);
 const redo = byId('redo', HTMLButtonElement);
 const clear = byId('clear', HTMLButtonElement);
@@ -71,6 +79,7 @@ const exportStatus = byId('export-status', HTMLElement);
 const swap = byId('swap', HTMLButtonElement);
 const openBanner = byId('open-banner', HTMLAnchorElement);
 const edit = byId('edit', HTMLAnchorElement);
+const moreChanged = byId('more-changed', HTMLElement);
 
 let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
 // Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
@@ -84,7 +93,7 @@ let outdated = true;
 let warningTimer = 0;
 /** The message, if the field had to cut what was typed or pasted into it. */
 let shortened: string | null = null;
-/** The user's own spacing while Golly's banner sets another one. */
+/** The user's own spacing while an example sets another one. */
 let ownGap: number | null = null;
 interface Step {
   readonly settings: Settings;
@@ -94,7 +103,43 @@ let history: Step[] = [];
 /** Steps taken back, the latest last. Any new edit ends them. */
 let undone: Step[] = [];
 
-placeIcons();
+setUpShell();
+const presetButtons = PRESETS.map((preset) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'preset';
+  const sample = document.createElement('span');
+  sample.className = 'preset-sample';
+  sample.style.color = preset.palette.cells;
+  sample.style.background = preset.palette.background ?? '';
+  sample.append(pixelPicture(setText('Life', 'light')));
+  const name = document.createElement('span');
+  name.className = 'preset-name';
+  name.textContent = preset.name;
+  button.append(sample, name);
+  button.addEventListener('click', () => {
+    update({ palette: preset.palette });
+  });
+  byId('presets', HTMLElement).append(button);
+  return [button, preset] as const;
+});
+const examplesPanel = byId('examples-panel', HTMLElement);
+for (const { name, drawing } of EXAMPLES) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'example';
+  const sample = document.createElement('span');
+  sample.className = 'example-sample';
+  sample.append(pixelPicture(drawing));
+  button.append(sample, name);
+  button.addEventListener('click', () => {
+    remember();
+    ownGap ??= settings.gap;
+    update({ drawing, gap: EXAMPLE_GAP });
+    examplesPanel.hidePopover();
+  });
+  examplesPanel.append(button);
+}
 const cellsPicker = new ColorPicker(byId('cells', HTMLElement), 'Cells', (cells) => {
   update({ palette: { ...settings.palette, cells } });
 });
@@ -130,7 +175,7 @@ const simulation = new Simulation({
     showPosition();
   },
   onFail: () => {
-    exportStatus.textContent = 'The simulation stopped. Reload the page to start it again.';
+    toast('The simulation stopped. Reload the page to start it again.', true);
   },
 });
 const downloads = new Exports(simulation, stage.picture, settings);
@@ -170,6 +215,7 @@ function update(patch: Partial<Settings>): void {
 function writeAddress(): void {
   const address = solo.linked ? encodeBannerView(settings) : encodeSettings(settings);
   window.history.replaceState(null, '', `#${address}`);
+  carrySettings(encodeSettings(settings));
 }
 
 function scheduleRebuild(): void {
@@ -207,7 +253,16 @@ function syncControls(): void {
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
   paperPicker.setValue(settings.palette.background);
+  for (const [button, preset] of presetButtons) {
+    button.ariaPressed = String(isPreset(preset, settings.palette));
+  }
   scheduleColorWarning();
+  const changed = [
+    settings.cellsPerDot !== DEFAULTS.cellsPerDot,
+    settings.galaxies !== DEFAULTS.galaxies,
+  ].filter(Boolean).length;
+  moreChanged.hidden = changed === 0;
+  moreChanged.textContent = `${String(changed)} changed`;
   const chosen: Readonly<Record<string, string>> = {
     lettering: settings.lettering,
     crop: settings.crop,
@@ -223,15 +278,15 @@ function syncControls(): void {
   redo.disabled = undone.length === 0;
   clear.disabled = isEmpty();
   for (const [button, by] of moves) button.disabled = moved(by) === null;
-  reset.disabled = settings.drawing === null;
+  reset.hidden = settings.drawing === null;
   controls.classList.toggle('custom-pixels', settings.drawing !== null);
   syncTextHelp();
 }
 
 function syncTextHelp(): void {
-  const full = settings.text.length >= text.maxLength;
-  textHelp.classList.toggle('full', full && settings.drawing === null);
-  textHelp.textContent = describeText();
+  const [note, isWarning] = describeText();
+  textHelp.classList.toggle('warning', isWarning);
+  textHelp.textContent = note;
 }
 
 function scheduleColorWarning(): void {
@@ -253,13 +308,14 @@ function syncGap(): void {
   gapValue.textContent = `${String(gaps[chosen])}+ columns`;
 }
 
-function describeText(): string {
-  if (settings.drawing && isEmpty()) {
-    return 'The board is empty. Place a stone or type a message.';
+/** The line under the message, and whether it is a warning. */
+function describeText(): [note: string, isWarning: boolean] {
+  if (settings.drawing) {
+    return isEmpty()
+      ? ['The board is empty. Place a stone or type a message.', true]
+      : ['Your own pixels replace the message.', false];
   }
-  if (settings.drawing)
-    return 'Printing your own pixels. Typing or changing the lettering replaces them.';
-  if (isEmpty()) return 'Type something to put ships on the tape.';
+  if (isEmpty()) return ['Type something to put ships on the tape.', true];
   const { length } = settings.text;
   const counter = `${String(length)} of ${String(text.maxLength)} characters`;
   const notes: string[] = [];
@@ -280,7 +336,7 @@ function describeText(): string {
     const print = missing.length > 1 ? 'they print' : 'it prints';
     notes.push(`No pixels for ${missing.join(' ')} yet, so ${print} as “?”.`);
   }
-  return notes.length > 0 ? notes.join(' ') : counter;
+  return notes.length > 0 ? [notes.join(' '), true] : [counter, false];
 }
 
 function remember(): void {
@@ -345,14 +401,23 @@ function syncPosition({ plan, frames }: Run, cells: number): void {
   // where it would interrupt or repeat what the slider says.
   if (!player.playing || !focused) seek.setAttribute('aria-valuetext', position);
   readout.ariaLive = player.playing || simulating || focused ? 'off' : 'polite';
+  const at = String(player.generation);
+  // The user may be typing in the field, or about to.
+  if (document.activeElement !== jumpTo && jumpTo.value !== at) jumpTo.value = at;
+  const share = Math.floor((frames.length / plan.frames) * 100);
+  jumpLoop.textContent = simulating ? `${String(share)}% ready` : `of ${loop}`;
+  cellCount.textContent = `${number.format(cells)} living cells in this generation.`;
   readout.textContent = simulating
     ? `Simulating ${number.format(frames.length * plan.step)} of ${loop} generations`
     : `${position}, ${number.format(cells)} cells`;
 }
 
 function syncPlay(): void {
-  if (player.playing) setIcon(play, 'pause', 'Pause');
-  else setIcon(play, 'play', 'Play');
+  const [icon, label] = player.playing
+    ? (['pause', 'Pause'] as const)
+    : (['play', 'Play'] as const);
+  setIconLabel(play, icon, label);
+  setIcon(sidePlay, icon, label);
   solo.setPlaying(player.playing);
 }
 
@@ -481,14 +546,11 @@ document.addEventListener('keydown', (event) => {
 });
 reset.addEventListener('click', () => {
   printLettering();
+  // This button is gone now, and Undo takes it back.
+  undo.focus();
 });
-byId('golly', HTMLButtonElement).addEventListener('click', () => {
-  remember();
-  ownGap ??= settings.gap;
-  update({ drawing: GOLLY_ARTWORK, gap: 4 });
-});
-
 play.addEventListener('click', togglePlay);
+sidePlay.addEventListener('click', togglePlay);
 banner.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === ' ') {
@@ -528,22 +590,37 @@ jump.addEventListener('submit', (event) => {
   pause();
   player.seek(jumpTo.valueAsNumber);
 });
+jumpTo.addEventListener('focus', () => {
+  jumpTo.select();
+});
+jumpTo.addEventListener('blur', () => {
+  jumpTo.value = String(player.generation);
+});
 
+const shareStatus = byId('share-status', HTMLElement);
 const copyLink = byId('copy-link', HTMLButtonElement);
 copyLink.addEventListener('click', () => {
-  copyText(copyLink, () => location.href, 'Copy link');
+  copyText(copyLink, () => location.href, 'Copy link', shareStatus);
 });
 const copyEmbed = byId('copy-embed', HTMLButtonElement);
 copyEmbed.addEventListener('click', () => {
   const url = new URL(`#${encodeBannerView(settings)}`, location.href).href;
   const title = settings.drawing ? 'Game of Life banner' : `Game of Life banner: ${settings.text}`;
-  copyText(copyEmbed, () => embedCode(url, title, stage.picture), 'Copy embed code', 'code');
+  copyText(
+    copyEmbed,
+    () => embedCode(url, title, stage.picture),
+    'Copy embed code',
+    shareStatus,
+    'code',
+  );
 });
-// Not a link, as the address after the # holds the settings.
-byId('show-how', HTMLButtonElement).addEventListener('click', () => {
-  const heading = byId('how-it-works', HTMLElement);
-  heading.scrollIntoView();
-  heading.focus({ preventScroll: true });
+const keys = byId('keys', HTMLDialogElement);
+byId('show-keys', HTMLButtonElement).addEventListener('click', () => {
+  keys.showModal();
+});
+keys.addEventListener('click', (event) => {
+  // The dialog itself is only hit around its content.
+  if (event.target === keys) keys.close();
 });
 window.addEventListener('hashchange', () => {
   solo.linked = isBannerView(location.hash);
@@ -558,7 +635,7 @@ window.addEventListener('hashchange', () => {
   update(next);
 });
 
-drawDiagram(byId('diagram', HTMLElement));
+carrySettings(encodeSettings(settings));
 syncControls();
 syncPlay();
 stage.setView(settings);

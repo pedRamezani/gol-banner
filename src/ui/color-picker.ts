@@ -6,8 +6,8 @@ import {
   rgbToHsv,
   type Hsv,
 } from '../render/color';
-import { byId } from './dom';
 import { createIcon } from './icons';
+import { followButton } from './panels';
 
 const SWATCHES: readonly (readonly [name: string, color: string])[] = [
   ['Black', '#000000'],
@@ -29,7 +29,6 @@ const SWATCHES: readonly (readonly [name: string, color: string])[] = [
   ['Plum', '#7a2e5d'],
   ['Pink', '#f2a7b5'],
 ];
-const PANEL_GAP = 6;
 const HEX_HINT = 'Three or six digits, 0–9 and A–F';
 const HEX_ERROR = 'Use three or six digits, 0–9 and A–F.';
 let count = 0;
@@ -69,7 +68,7 @@ export class ColorPicker {
     this.#trigger.append(chip, label, createIcon('chevron'));
 
     this.#panel.id = id;
-    this.#panel.className = 'color-panel';
+    this.#panel.className = 'pop color-panel';
     this.#panel.popover = 'auto';
     this.#panel.role = 'dialog';
     this.#panel.ariaLabel = `${label} colour`;
@@ -81,14 +80,7 @@ export class ColorPicker {
       this.#help,
     );
     if (onNone) this.#panel.prepend(this.#buildNone(onNone));
-    this.#panel.addEventListener('toggle', () => {
-      this.#positionPanel();
-    });
-    for (const type of ['resize', 'scroll'] as const) {
-      window.addEventListener(type, () => {
-        this.#positionPanel();
-      });
-    }
+    followButton(this.#panel, () => this.#trigger);
     host.append(this.#trigger, this.#panel);
   }
 
@@ -262,35 +254,6 @@ export class ColorPicker {
     if (this.#value === null) this.#hex.value = '';
     else if (normalizeHex(this.#hex.value) !== this.#value) this.#hex.value = this.#value;
     this.#showError('');
-  }
-
-  /**
-   * Below the button if it fits, else beside it, else above. Where that would cover the banner,
-   * which stays at the top of the window, the panel sits at the bottom instead.
-   */
-  #positionPanel(): void {
-    if (!this.#panel.matches(':popover-open')) return;
-    const anchor = this.#trigger.getBoundingClientRect();
-    const { offsetWidth, offsetHeight } = this.#panel;
-    const { clientWidth, clientHeight } = document.documentElement;
-    const below = anchor.bottom + PANEL_GAP;
-    const beside = anchor.left - offsetWidth - PANEL_GAP;
-    let top = below;
-    let left = Math.min(anchor.left, clientWidth - offsetWidth - PANEL_GAP);
-    if (below + offsetHeight > clientHeight) {
-      if (beside >= PANEL_GAP) {
-        left = beside;
-        top = clientHeight - offsetHeight - PANEL_GAP;
-      } else {
-        top = anchor.top - offsetHeight - PANEL_GAP;
-      }
-    }
-    const banner = byId('stage', HTMLElement).getBoundingClientRect();
-    if (top < banner.bottom) top = clientHeight - offsetHeight - PANEL_GAP;
-    top = Math.max(PANEL_GAP, top);
-    left = Math.max(PANEL_GAP, left);
-    this.#panel.style.insetBlockStart = `${String(top)}px`;
-    this.#panel.style.insetInlineStart = `${String(left)}px`;
   }
 }
 

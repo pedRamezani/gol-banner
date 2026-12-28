@@ -14,6 +14,9 @@ const LOUPE_CELLS = [2, 4, 10] as const;
 /** Fill at least this share of the room before giving up on whole device pixels per dot. */
 const GOOD_FIT = 0.95;
 
+/** Remembers that the visitor has found the magnifier, so the hint can go. */
+const HINT_KEY = 'magnifier-found';
+
 const CENTRE = { x: 0.5, y: 0.5 };
 
 /** The banner itself, and the loupe that shows the cells behind its dots. */
@@ -23,6 +26,9 @@ export class Stage {
   readonly #canvas = byId('banner', HTMLCanvasElement);
   readonly #element = byId('stage', HTMLElement);
   readonly #loupe = byId('loupe', HTMLCanvasElement);
+  /** The buttons beside the small banner. */
+  readonly #side = byId('stage-side', HTMLElement);
+  readonly #hint = byId('loupe-hint', HTMLElement);
   readonly #pin = byId('loupe-pin', HTMLInputElement);
   readonly #levels = radios('loupe-level');
   readonly #pictureContext = context2d(this.picture);
@@ -68,6 +74,11 @@ export class Stage {
     // Browsers may restore the controls of an earlier visit.
     this.#pin.checked = false;
     this.#setLevel(this.#level);
+    try {
+      this.#hint.hidden = localStorage.getItem(HINT_KEY) !== null;
+    } catch {
+      // Without storage the hint comes back on every visit.
+    }
     new ResizeObserver(() => {
       this.#fit();
     }).observe(this.#element);
@@ -140,6 +151,28 @@ export class Stage {
   }
 
   /**
+   * How far the stage has shrunk, from 0 for the full banner to 1 for the small one that stays in
+   * view, and the room that the buttons take from the small one.
+   */
+  #shrink(): { share: number; besides: number; below: number } {
+    const side = getComputedStyle(this.#side);
+    const small = Number.parseFloat(side.blockSize);
+    const full = this.#element.clientHeight;
+    // The banner on its own has no such buttons, and a very low window keeps nothing in view.
+    if (side.display === 'none' || !(small > 0) || small >= full) {
+      return { share: 0, besides: 0, below: 0 };
+    }
+    const share = Math.min(1, this.#hidden / (full - small));
+    const isBelow = side.getPropertyValue('--side').trim() === 'below';
+    const [first] = this.#side.children;
+    return {
+      share,
+      besides: isBelow ? 0 : this.#side.offsetWidth * share,
+      below: isBelow ? (first?.clientHeight ?? 0) * share : 0,
+    };
+  }
+
+  /**
    * Whole device pixels per dot where that nearly fills the room, so dots stay crisp. Otherwise
    * the dots are drawn at the next whole size and the browser scales that down smoothly, which
    * keeps them even at any size.
@@ -147,10 +180,13 @@ export class Stage {
   #fit(): void {
     const { width, height } = this.picture;
     const style = getComputedStyle(this.#element);
-    const roomX = this.#element.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
     this.#hidden = this.#hiddenHeight();
+    const { share, besides, below } = this.#shrink();
+    // Not quite 1, for windows with fractions of a pixel.
+    this.#element.classList.toggle('compact', share > 0.98);
+    const roomX = this.#element.clientWidth - 2 * Number.parseFloat(style.paddingLeft) - besides;
     const shown = this.#element.clientHeight - this.#hidden;
-    const roomY = shown - 2 * Number.parseFloat(style.paddingTop);
+    const roomY = shown - 2 * Number.parseFloat(style.paddingTop) - below;
     this.#element.style.setProperty('--stage-shown', `${String(shown)}px`);
     const room = Math.min(roomX / width, roomY / height) * devicePixelRatio;
     if (!(room > 0)) return;
@@ -161,7 +197,7 @@ export class Stage {
     this.#canvas.style.inlineSize = `${String((width * scale) / devicePixelRatio)}px`;
     this.#canvas.style.blockSize = `${String((height * scale) / devicePixelRatio)}px`;
     // In the middle of the part that shows.
-    this.#canvas.style.translate = `0 ${String(this.#hidden / 2)}px`;
+    this.#canvas.style.translate = `${String(-besides / 2)}px ${String((this.#hidden - below) / 2)}px`;
     this.#paint();
   }
 
@@ -227,6 +263,14 @@ export class Stage {
 
   #setFocus(focus: { x: number; y: number } | null): void {
     this.#focus = focus;
+    if (focus && !this.#hint.hidden) {
+      this.#hint.hidden = true;
+      try {
+        localStorage.setItem(HINT_KEY, '1');
+      } catch {
+        // Then only this visit knows.
+      }
+    }
     this.#drawLoupe();
   }
 

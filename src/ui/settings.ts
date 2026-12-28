@@ -3,6 +3,7 @@ import { LETTERINGS, type Lettering } from '../ticker/font';
 import { SPEEDS, type Speed } from '../ticker/plan';
 import { isHexColor, type Palette } from '../render/color';
 import { CROPS, type Crop } from '../render/raster';
+import { PHOSPHOR } from './presets';
 
 export const MAX_TEXT = 32;
 export const GAP = { min: 2, max: 24 } as const;
@@ -47,13 +48,18 @@ export const DEFAULTS: Settings = {
   drawing: null,
 };
 
-/** Where a narrow screen starts instead: the tape alone, short enough to read the letters. */
+/**
+ * What a first visit starts with instead. Not part of the defaults, as links leave those out: other
+ * defaults would recolour every banner that was ever shared.
+ */
+const START: Partial<Settings> = { palette: PHOSPHOR };
+/** Where a narrow screen starts: the tape alone, short enough to read the letters. */
 const NARROW_START: Partial<Settings> = { crop: 'tape', tapeColumns: 45 };
 
 /** Settings for a new visit. A link, even to the defaults, looks the same on every screen. */
 export function startSettings(fragment: string, narrow: boolean): Settings {
-  if (narrow && fragment.replace(/^#/, '') === '') return { ...DEFAULTS, ...NARROW_START };
-  return decodeSettings(fragment);
+  if (fragment.replace(/^#/, '') !== '') return decodeSettings(fragment);
+  return { ...DEFAULTS, ...START, ...(narrow ? NARROW_START : {}) };
 }
 
 /**
