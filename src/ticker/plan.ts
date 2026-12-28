@@ -36,6 +36,25 @@ export function planLoop(minimumColumns: number, speed: Speed): LoopPlan {
 }
 
 /**
+ * The spacings in a range that give different loops, in ascending order.
+ *
+ * Loops grow several columns at a time, so neighbouring spacings often share one.
+ * Each loop is listed once, under the widest spacing that leads to it.
+ */
+export function usefulGaps(
+  ink: number,
+  range: { readonly min: number; readonly max: number },
+): number[] {
+  const gaps: number[] = [];
+  for (let gap = range.min; gap <= range.max; gap++) {
+    if (gap === range.max || chooseColumns(ink + gap) !== chooseColumns(ink + gap + 1)) {
+      gaps.push(gap);
+    }
+  }
+  return gaps;
+}
+
+/**
  * Choose a loop length that plays well at every speed.
  *
  * Some lengths have so few divisors that no step comes near the target rate, so a

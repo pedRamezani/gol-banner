@@ -3,7 +3,7 @@ import { decodeRle, encodeRle } from '../src/life/rle';
 import { getPixel, inkWidth, resizeColumns, type Bitmap } from '../src/ticker/bitmap';
 import { LETTERINGS, letteringRows, setText, unsupportedCharacters } from '../src/ticker/font';
 import { PERIOD } from '../src/ticker/machine';
-import { planLoop, SPEEDS } from '../src/ticker/plan';
+import { planLoop, SPEEDS, usefulGaps } from '../src/ticker/plan';
 import { randomBitmap, randomSource } from './random';
 
 function print(bitmap: Bitmap): string[] {
@@ -104,6 +104,26 @@ describe('planLoop', () => {
         expect(Number.isInteger(delay)).toBe(true);
         expect(delay).toBeGreaterThanOrEqual(2);
         expect(step % (PERIOD / 2)).not.toBe(0);
+      }
+    }
+  });
+});
+
+describe('usefulGaps', () => {
+  const range = { min: 2, max: 24 };
+  const loopFor = (columns: number): number => planLoop(columns, 'normal').columns;
+
+  it('lists every loop in the range exactly once', () => {
+    for (let ink = 0; ink <= 330; ink++) {
+      const gaps = usefulGaps(ink, range);
+      const loops = gaps.map((gap) => loopFor(ink + gap));
+      expect(new Set(loops).size).toBe(loops.length);
+      expect(loops.length).toBeGreaterThan(1);
+      // Any spacing an older link may hold belongs to the first entry at or above it.
+      for (let gap = range.min; gap <= range.max; gap++) {
+        const entry = gaps.find((useful) => useful >= gap);
+        expect(entry).toBeDefined();
+        expect(loopFor(ink + (entry ?? 0))).toBe(loopFor(ink + gap));
       }
     }
   });

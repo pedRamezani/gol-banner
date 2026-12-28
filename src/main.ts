@@ -4,14 +4,14 @@ import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
 import { LETTERINGS, setText, unsupportedCharacters } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
-import { planLoop, SPEEDS, type LoopPlan } from './ticker/plan';
+import { planLoop, SPEEDS, usefulGaps, type LoopPlan } from './ticker/plan';
 import { CROPS } from './render/raster';
 import { Board } from './ui/board';
 import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
 import { Player } from './ui/player';
-import { decodeSettings, encodeSettings, type Settings } from './ui/settings';
+import { decodeSettings, encodeSettings, GAP, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -69,9 +69,13 @@ const simulation = new Simulation({
   },
 });
 
+function printed(from: Settings): Bitmap {
+  return from.drawing ?? setText(from.text, from.lettering);
+}
+
 /** What the settings print: the loop that fits, and the pixels on it. */
 function message(from: Settings): { plan: LoopPlan; bitmap: Bitmap } {
-  const source = from.drawing ?? setText(from.text, from.lettering);
+  const source = printed(from);
   const plan = planLoop(inkWidth(source) + from.gap, from.speed);
   return { plan, bitmap: resizeColumns(source, plan.columns) };
 }
@@ -101,7 +105,7 @@ function rebuild(): void {
 function syncControls(): void {
   board.setBitmap(message(settings).bitmap);
   if (text.value !== settings.text) text.value = settings.text;
-  gap.value = String(settings.gap);
+  syncGap();
   tape.value = String(settings.tapeColumns);
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
@@ -119,6 +123,15 @@ function syncControls(): void {
   undo.disabled = history.length === 0;
   reset.disabled = settings.drawing === null;
   textHelp.textContent = describeText();
+}
+
+/** The slider counts through the spacings that differ, not through columns. */
+function syncGap(): void {
+  const gaps = usefulGaps(inkWidth(printed(settings)), GAP);
+  const chosen = gaps.findIndex((useful) => useful >= settings.gap);
+  gap.max = String(gaps.length - 1);
+  gap.value = String(chosen);
+  gap.setAttribute('aria-valuetext', `At least ${String(gaps[chosen])} columns`);
 }
 
 function describeText(): string {
@@ -213,7 +226,8 @@ onChoice('scale', [1, 2, 3], (scale) => {
   update({ scale });
 });
 gap.addEventListener('input', () => {
-  update({ gap: gap.valueAsNumber });
+  const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
+  if (chosen !== undefined) update({ gap: chosen });
 });
 tape.addEventListener('input', () => {
   update({ tapeColumns: tape.valueAsNumber });

@@ -108,6 +108,25 @@ test('keeps a paused position when the speed or the lettering changes', async ({
   expect(light.at / light.loop).toBeCloseTo(start.at / start.loop, 1);
 });
 
+test('only offers spacings that change the loop', async ({ page }) => {
+  // An older link may hold any spacing.
+  await page.goto('/#text=Hello%20World&gap=9');
+  await ready(page);
+  const gap = page.locator('#gap');
+  const readout = page.locator('#readout');
+  const loops = new Set<string | undefined>();
+  await gap.press('Home');
+  const steps = Number(await gap.getAttribute('max'));
+  for (let step = 0; step <= steps; step++) {
+    if (step > 0) await gap.press('ArrowRight');
+    await expect(gap).toHaveValue(String(step));
+    await page.waitForTimeout(200);
+    await ready(page);
+    loops.add(/of ([\d,]+)/.exec(await readout.innerText())?.[1]);
+  }
+  expect(loops.size).toBe(steps + 1);
+});
+
 test('copes with an empty message and the longest one', async ({ page }) => {
   await page.goto('/');
   await ready(page);
