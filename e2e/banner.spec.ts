@@ -208,6 +208,34 @@ test('pauses and seeks', async ({ page }) => {
   await expect(page.locator('#readout')).toContainText('Generation 0 of');
 });
 
+test('steps through single generations and saves the one on show', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  const readout = page.locator('#readout');
+  const png = async (): Promise<Buffer> => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'PNG' }).click(),
+    ]);
+    return contents(download);
+  };
+  await page.getByLabel('Go to generation').fill('100');
+  await page.keyboard.press('Enter');
+  await expect(readout).toContainText('Generation 100 of');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const before = await png();
+  await page.getByRole('button', { name: 'Forward 1 generation' }).click();
+  await expect(readout).toContainText('Generation 101 of');
+  await expect(page.locator('#seek')).toHaveValue('101');
+  expect((await png()).equals(before)).toBe(false);
+  await page.getByRole('button', { name: 'Back 1 generation' }).click();
+  expect((await png()).equals(before)).toBe(true);
+
+  await page.getByLabel('Go to generation').fill('999999');
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(readout).toContainText('Generation 100 of');
+});
+
 test('keeps a paused position when the speed or the lettering changes', async ({ page }) => {
   test.slow(); // It simulates five loops.
   const position = async (): Promise<{ at: number; loop: number }> => {
@@ -222,16 +250,14 @@ test('keeps a paused position when the speed or the lettering changes', async ({
   };
   await page.goto('/#text=Hello%20World');
   await ready(page);
-  await page.locator('#seek').fill('120');
+  // Between two frames at every speed, so the exact generation has to survive.
+  await page.locator('#seek').fill('2663');
   const start = await position();
-  expect(start.at).toBeGreaterThan(1000);
+  expect(start.at).toBe(2663);
 
   for (const speed of ['Slow', 'Fast']) {
     await choose(speed);
-    const { at, loop } = await position();
-    expect(loop).toBe(start.loop);
-    // The nearest frame is at most half a step away.
-    expect(Math.abs(at - start.at)).toBeLessThanOrEqual(46);
+    expect(await position()).toEqual(start);
   }
   await choose('Normal');
   expect(await position()).toEqual(start);
