@@ -241,6 +241,25 @@ input[type='range'] {
   flex-wrap: wrap;
   gap: var(--space-md);
 }
+.moves {
+  display: flex;
+  gap: var(--space-2xs);
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.icon-button:active:not(:disabled) {
+  background: var(--color-paper-3);
+}
 .board-scroller {
   margin-block: var(--space-2xs);
   overflow-x: auto;
@@ -312,6 +331,9 @@ input[type='range'] {
   }
   .button.primary:hover:not(:disabled) {
     background: var(--color-ink-2);
+  }
+  .icon-button:hover:not(:disabled, :active) {
+    background: var(--color-paper-2);
   }
   .text-button:hover:not(:disabled) {
     text-decoration-thickness: 2px;
@@ -541,5 +563,16 @@ input[type='range'] {
   }
   .segments label {
     padding-inline: var(--space-xs);
+  }
+  .board-actions {
+    gap: var(--space-xs) var(--space-md);
+  }
+  /* The padding of the first arrow hangs out, so its icon lines up with the others. */
+  .moves {
+    margin-inline-start: calc(-1 * var(--space-sm));
+  }
+  .icon-button {
+    inline-size: var(--control);
+    block-size: var(--control);
   }
 }

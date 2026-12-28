@@ -1,6 +1,14 @@
 import '@fontsource-variable/golos-text';
 import { encodeRle } from './life/rle';
-import { inkWidth, resizeColumns, type Bitmap } from './ticker/bitmap';
+import {
+  createBitmap,
+  inkWidth,
+  resizeColumns,
+  shift,
+  trimColumns,
+  type Bitmap,
+  type Point,
+} from './ticker/bitmap';
 import { LETTERINGS, setText, substitutions } from './ticker/font';
 import { GOLLY_ARTWORK } from './ticker/golly';
 import { PERIOD } from './ticker/machine';
@@ -12,7 +20,14 @@ import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
 import { Player } from './ui/player';
-import { decodeSettings, encodeSettings, GAP, startSettings, type Settings } from './ui/settings';
+import {
+  decodeSettings,
+  encodeSettings,
+  GAP,
+  MAX_DRAWING,
+  startSettings,
+  type Settings,
+} from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -33,6 +48,13 @@ const seek = byId('seek', HTMLInputElement);
 const readout = byId('readout', HTMLOutputElement);
 const undo = byId('undo', HTMLButtonElement);
 const redo = byId('redo', HTMLButtonElement);
+const clear = byId('clear', HTMLButtonElement);
+const moves: readonly (readonly [HTMLButtonElement, Point])[] = [
+  [byId('move-left', HTMLButtonElement), { column: -1, row: 0 }],
+  [byId('move-up', HTMLButtonElement), { column: 0, row: -1 }],
+  [byId('move-down', HTMLButtonElement), { column: 0, row: 1 }],
+  [byId('move-right', HTMLButtonElement), { column: 1, row: 0 }],
+];
 const reset = byId('reset', HTMLButtonElement);
 const colorWarning = byId('color-warning', HTMLElement);
 const exportStatus = byId('export-status', HTMLElement);
@@ -72,7 +94,8 @@ const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matche
 const board = new Board(message(settings).bitmap, {
   onStroke: remember,
   onChange: (drawing) => {
-    update({ drawing });
+    // Dark columns on the right would count towards the widest drawing a link can hold.
+    update({ drawing: trimColumns(drawing) });
   },
 });
 const simulation = new Simulation({
@@ -91,6 +114,12 @@ const simulation = new Simulation({
 /** What the settings print, before it is fitted to a loop. */
 function printed(from: Settings): Bitmap {
   return from.drawing ?? setText(from.text, from.lettering);
+}
+
+/** The printed pixels moved by one square. Null where a stone would leave the board. */
+function moved(by: Point): Bitmap | null {
+  const drawing = shift(printed(settings), by);
+  return drawing && drawing.columns <= MAX_DRAWING.columns ? drawing : null;
 }
 
 function isEmpty(): boolean {
@@ -158,6 +187,8 @@ function syncControls(): void {
   }
   undo.disabled = history.length === 0;
   redo.disabled = undone.length === 0;
+  clear.disabled = isEmpty();
+  for (const [button, by] of moves) button.disabled = moved(by) === null;
   reset.disabled = settings.drawing === null;
   controls.classList.toggle('custom-pixels', settings.drawing !== null);
   syncTextHelp();
@@ -361,6 +392,19 @@ undo.addEventListener('click', () => {
 redo.addEventListener('click', () => {
   travel(undone, history);
 });
+clear.addEventListener('click', () => {
+  if (board.busy) return;
+  remember();
+  update({ drawing: createBitmap(1, printed(settings).rows) });
+});
+for (const [button, by] of moves) {
+  button.addEventListener('click', () => {
+    const drawing = moved(by);
+    if (board.busy || !drawing) return;
+    remember();
+    update({ drawing });
+  });
+}
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);

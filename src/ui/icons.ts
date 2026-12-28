@@ -1,3 +1,7 @@
+import down from '~icons/pixelarticons/arrow-down';
+import left from '~icons/pixelarticons/arrow-left';
+import right from '~icons/pixelarticons/arrow-right';
+import up from '~icons/pixelarticons/arrow-up';
 import arrows from '~icons/pixelarticons/arrows-horizontal';
 import check from '~icons/pixelarticons/check';
 import chevron from '~icons/pixelarticons/chevron-down';
@@ -10,6 +14,7 @@ import pause from '~icons/pixelarticons/pause';
 import play from '~icons/pixelarticons/play';
 import redo from '~icons/pixelarticons/redo';
 import reload from '~icons/pixelarticons/reload';
+import trash from '~icons/pixelarticons/trash';
 import undo from '~icons/pixelarticons/undo';
 
 /** Pixelarticons from Iconify, inlined at build time. */
@@ -19,14 +24,19 @@ const ICONS = {
   check,
   chevron,
   copy,
+  down,
   download,
   grid,
   image,
+  left,
   pause,
   play,
   redo,
   reload,
+  right,
+  trash,
   undo,
+  up,
 } as const;
 export type IconName = keyof typeof ICONS;
 

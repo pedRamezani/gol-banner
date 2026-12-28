@@ -120,6 +120,41 @@
               >
                 Redo
               </button>
+              <button type="button" class="text-button" id="clear" data-icon="trash">Clear</button>
+              <div class="moves" role="group" aria-label="Move the drawing">
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-left"
+                  data-icon="left"
+                  aria-label="Move left"
+                  title="Move left"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-up"
+                  data-icon="up"
+                  aria-label="Move up"
+                  title="Move up"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-down"
+                  data-icon="down"
+                  aria-label="Move down"
+                  title="Move down"
+                ></button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="move-right"
+                  data-icon="right"
+                  aria-label="Move right"
+                  title="Move right"
+                ></button>
+              </div>
               <button type="button" class="text-button" id="reset" data-icon="reload" disabled>
                 Back to lettering
               </button>
@@ -140,7 +175,7 @@
           <p class="help" id="board-help">
             <span class="for-mouse">Click or drag to place stones.</span>
             <span class="for-touch">Tap to place stones, swipe to scroll.</span> Every stone becomes
-            one spaceship on the tape.
+            one spaceship on the tape. The arrows move the drawing until a stone reaches the edge.
           </p>
           <p class="visually-hidden" id="board-status" role="status"></p>
         </section>

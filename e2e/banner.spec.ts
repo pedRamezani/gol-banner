@@ -122,6 +122,35 @@ test('takes undo and redo by keyboard, but leaves typing to the browser', async 
   await expect(redo).toBeDisabled();
 });
 
+test('clears the board and moves the drawing, one undo step each', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const press = (name: string): Promise<void> =>
+    page.getByRole('button', { name, exact: true }).click();
+  await press('Clear');
+  await expect(page.locator('#text-help')).toContainText('The board is empty');
+  for (const name of ['Clear', 'Move left', 'Move up', 'Move down', 'Move right']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
+  }
+  await page.locator('#board').press('Space');
+  const corner = page.url();
+  await expect(page.getByRole('button', { name: 'Move left' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Move up' })).toBeDisabled();
+  await press('Move right');
+  await press('Move down');
+  const drawn = drawing(page);
+  expect(drawn && getPixel(drawn, 1, 1)).toBe(true);
+  await press('Move left');
+  await press('Move up');
+  expect(page.url()).toBe(corner);
+  for (let step = 0; step < 4; step++) await press('Undo');
+  expect(page.url()).toBe(corner);
+  await press('Undo');
+  await press('Undo');
+  await expect(page).not.toHaveURL(/pixels=/);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
 test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
   await page.goto('/#gap=10');
   await ready(page);
