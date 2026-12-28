@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { hsvToHex, normalizeHex, parseHexColor, rgbToHsv } from '../src/render/color';
 import { encodeGif } from '../src/render/gif';
 import { cropRect, enlarge, rasterize, type Raster } from '../src/render/raster';
-import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from '../src/ui/settings';
+import {
+  DEFAULTS,
+  decodeSettings,
+  encodeSettings,
+  startSettings,
+  type Settings,
+} from '../src/ui/settings';
 import { randomBitmap, randomSource } from './random';
 
 /** Minimal GIF reader, written from the specification and not from the encoder. */
@@ -135,9 +141,21 @@ describe('rasterize', () => {
 });
 
 describe('settings in the URL', () => {
-  it('is empty for the defaults', () => {
-    expect(encodeSettings(DEFAULTS)).toBe('');
+  it('holds only the text for the defaults', () => {
+    expect(encodeSettings(DEFAULTS)).toBe('text=Hello+Life');
     expect(decodeSettings('')).toEqual(DEFAULTS);
+  });
+
+  it('starts with a readable tape on narrow screens, and only without a link', () => {
+    const start = startSettings('', true);
+    expect(start).toEqual({ ...DEFAULTS, crop: 'tape', tapeColumns: 45 });
+    expect(startSettings('', false)).toEqual(DEFAULTS);
+    for (const settings of [DEFAULTS, start]) {
+      const link = `#${encodeSettings(settings)}`;
+      expect(startSettings(link, true)).toEqual(settings);
+      expect(startSettings(link, false)).toEqual(settings);
+    }
+    expect(startSettings('#cells=112233', true).crop).toBe(DEFAULTS.crop);
   });
 
   it('survives a round trip, drawing included', () => {

@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
+import { getPixel, type Bitmap } from '../src/ticker/bitmap';
+import { decodeSettings } from '../src/ui/settings';
 
 async function ready(page: Page): Promise<void> {
   await expect(page.locator('#save-gif')).toBeEnabled({ timeout: 20_000 });
@@ -8,6 +10,19 @@ async function ready(page: Page): Promise<void> {
 
 async function contents(download: Download): Promise<Buffer> {
   return readFile(await download.path());
+}
+
+/** The drawing in the link, or null while the page prints the text. */
+function drawing(page: Page): Bitmap | null {
+  return decodeSettings(new URL(page.url()).hash).drawing;
+}
+
+async function boardBox(page: Page): Promise<Record<'x' | 'y' | 'width' | 'height', number>> {
+  const board = page.locator('#board');
+  await board.scrollIntoViewIfNeeded();
+  const box = await board.boundingBox();
+  if (!box) throw new Error('The board is not on the page');
+  return box;
 }
 
 test.beforeEach(({ page }) => {
@@ -61,9 +76,55 @@ test('places one stone where the pointer is', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
   const board = page.locator('#board');
+  const help = page.locator('#board-help');
+  await expect(help.getByText('Tap to place stones')).toBeVisible({ visible: isMobile });
+  await expect(help.getByText('Click or drag')).toBeVisible({ visible: !isMobile });
   const position = { x: 4, y: 4 };
   await (isMobile ? board.tap({ position }) : board.click({ position }));
   await expect(page).toHaveURL(/pixels=/);
+});
+
+test('keeps the board still during a stroke and fills every square on the way', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await ready(page);
+  const box = await boardBox(page);
+  const cell = box.height / 10;
+  const last = Math.round(box.width / cell) - 1;
+  const y = box.y + cell * 9.5;
+
+  await page.mouse.move(box.x + box.width - cell / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + cell / 2, y);
+  expect((await boardBox(page)).width).toBe(box.width);
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.up();
+
+  await expect.poll(async () => (await boardBox(page)).width).not.toBe(box.width);
+  const drawn = drawing(page);
+  expect(drawn).not.toBeNull();
+  if (!drawn) return;
+  for (let column = 0; column <= last; column++) {
+    expect(getPixel(drawn, column, 9), `column ${String(column)}`).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page).not.toHaveURL(/pixels=/);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
+test('does not move the board when the first stone changes the text above it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/');
+  await ready(page);
+  const box = await boardBox(page);
+  await page.mouse.move(box.x + 4, box.y + 4);
+  await page.mouse.down();
+  await expect(page.locator('#text-help')).toContainText('your own pixels');
+  expect((await boardBox(page)).y).toBe(box.y);
+  await page.mouse.up();
 });
 
 test('pauses and seeks', async ({ page }) => {
@@ -171,4 +232,82 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
   await expect(page).toHaveURL(/paper=d8b56d/);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+});
+
+test('fills the room it has at any tape length', async ({ page }) => {
+  for (const tape of [30, 90, 110, 125, 160]) {
+    await page.goto('about:blank');
+    await page.goto(`/#text=Hello+World&tape=${String(tape)}`);
+    // The first frame sets the size; the rest of the loop does not matter here.
+    await expect(page.locator('#readout')).toContainText('generation', { ignoreCase: true });
+    const filled = await page.locator('#banner').evaluate((banner) => {
+      const stage = banner.parentElement;
+      if (!stage) return 0;
+      const style = getComputedStyle(stage);
+      const width = stage.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
+      const height = stage.clientHeight - 2 * Number.parseFloat(style.paddingTop);
+      const box = banner.getBoundingClientRect();
+      return Math.max(box.width / width, box.height / height);
+    });
+    expect(filled, `with ${String(tape)} columns`).toBeGreaterThan(0.94);
+    expect(filled, `with ${String(tape)} columns`).toBeLessThan(1.01);
+  }
+});
+
+test('pins the magnifier by pointer and changes its zoom', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  await expect(page.getByText('Tap the banner')).toBeVisible({ visible: isMobile });
+  await expect(page.getByText('Move over the banner')).toBeVisible({ visible: !isMobile });
+  const banner = page.locator('#banner');
+  const loupe = page.locator('#loupe');
+  const pin = page.getByLabel('Pin magnifier');
+  const press = (): Promise<void> => (isMobile ? banner.tap() : banner.click());
+  await press();
+  await expect(pin).toBeChecked();
+  await page.getByLabel('Close', { exact: true }).check();
+  await expect(loupe).toBeVisible();
+  await press();
+  await expect(pin).not.toBeChecked();
+  await expect(loupe).toBeHidden();
+});
+
+test('works the magnifier by keyboard alone', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  const banner = page.locator('#banner');
+  const loupe = page.locator('#loupe');
+  const pin = page.getByLabel('Pin magnifier');
+  await banner.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(loupe).toBeVisible();
+  await page.keyboard.press('+');
+  await expect(page.getByLabel('Close', { exact: true })).toBeChecked();
+  await banner.blur();
+  await expect(loupe).toBeHidden();
+
+  await banner.focus();
+  await page.keyboard.press('Enter');
+  await expect(pin).toBeChecked();
+  await banner.blur();
+  await expect(loupe).toBeVisible();
+  await banner.focus();
+  await page.keyboard.press('Escape');
+  await expect(loupe).toBeHidden();
+  await expect(pin).not.toBeChecked();
+
+  await pin.press('Space');
+  await expect(loupe).toBeVisible();
+});
+
+test('starts with a readable tape on phones without changing links', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
+  const link = page.url();
+  await page.setViewportSize(isMobile ? { width: 1280, height: 800 } : { width: 375, height: 800 });
+  await page.goto('about:blank');
+  await page.goto(link);
+  await ready(page);
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Trimmed')).toBeChecked();
 });

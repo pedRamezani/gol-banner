@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bitmapFromRows, getPixel, type Bitmap } from '../src/ticker/bitmap';
+import { cropRect } from '../src/render/raster';
+import { bitmapFromRows, getPixel, resizeColumns, type Bitmap } from '../src/ticker/bitmap';
 import { buildTicker, isLoopLength, loopLengthFor, type Ticker } from '../src/ticker/build';
+import { LETTERINGS, setText } from '../src/ticker/font';
 import { GOLLY_ARTWORK } from '../src/ticker/golly';
 import { COLUMN_CELLS, ROW_CELLS } from '../src/ticker/machine';
 import { randomBitmap } from './random';
@@ -70,7 +72,7 @@ describe('buildTicker', () => {
       '#####.#...................................'.slice(0, 41),
       '#...#.#...................................'.slice(0, 41),
     ]);
-    const ticker = buildTicker({ bitmap, tapeColumns: 41, galaxies: false });
+    const ticker = buildTicker({ bitmap, tapeColumns: 45, galaxies: false });
     const expected = rowsOf(bitmap);
     readTape(ticker, 3, 41).forEach((line, row) => {
       const source = expected[row] ?? '';
@@ -85,6 +87,39 @@ describe('buildTicker', () => {
     });
     const shared = (turns[0] ?? []).filter((turn) => turns.every((t) => t.includes(turn)));
     expect(shared).toHaveLength(1);
+  });
+
+  it.each([
+    ['the shortest tape', LETTERINGS[0], 30],
+    ['bold', LETTERINGS[1], 45],
+    ['light', LETTERINGS[2], 90],
+    ['the longest tape', LETTERINGS[0], 160],
+  ])('keeps the machine out of the tape in every generation: %s', (_, lettering, tapeColumns) => {
+    const source = setText('Life', lettering);
+    const bitmap = resizeColumns(source, loopLengthFor(source.columns));
+    const { field, tape, loopGenerations } = buildTicker({ bitmap, tapeColumns, galaxies: false });
+    const {
+      y: top,
+      height,
+      width,
+    } = cropRect({ width: field.width, height: field.height, tape }, 'tape');
+    // Every ship stays within three cells of the middle of its row; the eaters are further left.
+    const eaters = tape.right - (tapeColumns - 4) * COLUMN_CELLS;
+    const strays = new Set<string>();
+    for (let generation = 0; generation < loopGenerations; generation++) {
+      for (const cell of field.cells()) {
+        const x = cell % field.width;
+        const y = Math.floor(cell / field.width);
+        if (x < eaters || x >= width || y < top || y >= top + height) continue;
+        const row = Math.floor((y - tape.top) / ROW_CELLS);
+        const middle = tape.top + (row + 0.5) * ROW_CELLS;
+        if (row < 0 || row >= bitmap.rows || Math.abs(y - middle) > 3) {
+          strays.add(`${String(x)},${String(y)}`);
+        }
+      }
+      field.step(1);
+    }
+    expect([...strays]).toEqual([]);
   });
 
   it('refuses loops it cannot build', () => {

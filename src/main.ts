@@ -11,7 +11,7 @@ import { ColorPicker } from './ui/color-picker';
 import { byId, download, radios } from './ui/dom';
 import { placeIcons, setIcon } from './ui/icons';
 import { Player } from './ui/player';
-import { decodeSettings, encodeSettings, GAP, type Settings } from './ui/settings';
+import { decodeSettings, encodeSettings, GAP, startSettings, type Settings } from './ui/settings';
 import { Simulation, type Run } from './ui/simulation';
 import { Stage } from './ui/stage';
 
@@ -33,7 +33,9 @@ const exportStatus = byId('export-status', HTMLElement);
 const saveButtons = ['save-gif', 'save-png', 'save-rle'].map((id) => byId(id, HTMLButtonElement));
 const [saveGif, savePng, saveRle] = saveButtons;
 
-let settings = decodeSettings(location.hash);
+let settings = startSettings(location.hash, matchMedia('(max-width: 40rem)').matches);
+// Spell out whatever differs from the defaults, so the address shows the same banner anywhere.
+if (location.hash === '') window.history.replaceState(null, '', `#${encodeSettings(settings)}`);
 let run: Run | null = null;
 /** The run whose picture is on the banner. */
 let shown: Run | null = null;
@@ -283,14 +285,14 @@ saveGif?.addEventListener('click', () => {
     });
 });
 savePng?.addEventListener('click', () => {
-  const { width, height } = stage.canvas;
+  const { width, height } = stage.picture;
   const canvas = document.createElement('canvas');
   canvas.width = width * settings.scale;
   canvas.height = height * settings.scale;
   const context = canvas.getContext('2d');
   if (!context) return;
   context.imageSmoothingEnabled = false;
-  context.drawImage(stage.canvas, 0, 0, canvas.width, canvas.height);
+  context.drawImage(stage.picture, 0, 0, canvas.width, canvas.height);
   canvas.toBlob((blob) => {
     if (blob) download(blob, 'image/png', filename('png'));
   });

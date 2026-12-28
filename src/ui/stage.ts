@@ -1,6 +1,6 @@
 import { parseHexColor, type Palette } from '../render/color';
 import { cropRect, rasterize, type Crop, type Rect } from '../render/raster';
-import { byId, context2d } from './dom';
+import { byId, context2d, radios } from './dom';
 import type { Run } from './simulation';
 
 export interface View {
@@ -9,38 +9,63 @@ export interface View {
   readonly palette: Palette;
 }
 
-const LOUPE_CELL = 3;
+/** CSS pixels per cell in the loupe: wide enough for the copier, medium, and close enough to count. */
+const LOUPE_CELLS = [2, 4, 10] as const;
+/** Fill at least this share of the room before giving up on whole device pixels per dot. */
+const GOOD_FIT = 0.95;
+
+const CENTRE = { x: 0.5, y: 0.5 };
 
 /** The banner itself, and the loupe that shows the cells behind its dots. */
 export class Stage {
-  readonly canvas = byId('banner', HTMLCanvasElement);
+  /** The banner at one pixel per dot, whatever size it is shown at. */
+  readonly picture = document.createElement('canvas');
+  readonly #canvas = byId('banner', HTMLCanvasElement);
   readonly #element = byId('stage', HTMLElement);
   readonly #loupe = byId('loupe', HTMLCanvasElement);
-  readonly #context = context2d(this.canvas);
+  readonly #pin = byId('loupe-pin', HTMLInputElement);
+  readonly #levels = radios('loupe-level');
+  readonly #pictureContext = context2d(this.picture);
+  readonly #context = context2d(this.#canvas);
   readonly #loupeContext = context2d(this.#loupe);
   #run: Run | null = null;
   #cells: Uint32Array = new Uint32Array();
   #view: View;
   /** Where the loupe points, as a fraction of the banner. */
   #focus: { x: number; y: number } | null = null;
+  #level = 1;
 
   constructor(view: View) {
     this.#view = view;
-    this.canvas.addEventListener('pointermove', (event) => {
-      this.#pointAt(event);
+    for (const type of ['pointermove', 'pointerdown'] as const) {
+      this.#canvas.addEventListener(type, (event) => {
+        if (!this.#pin.checked) this.#setFocus(this.#place(event));
+      });
+    }
+    for (const type of ['pointerleave', 'blur'] as const) {
+      this.#canvas.addEventListener(type, () => {
+        if (!this.#pin.checked) this.#setFocus(null);
+      });
+    }
+    this.#canvas.addEventListener('click', (event) => {
+      const release = this.#pin.checked && this.#isOnLoupe(event);
+      this.#pin.checked = !release;
+      this.#setFocus(release ? null : this.#place(event));
     });
-    this.canvas.addEventListener('pointerdown', (event) => {
-      this.#pointAt(event);
-    });
-    this.canvas.addEventListener('pointerleave', () => {
-      this.#setFocus(null);
-    });
-    this.canvas.addEventListener('blur', () => {
-      this.#setFocus(null);
-    });
-    this.canvas.addEventListener('keydown', (event) => {
+    this.#canvas.addEventListener('keydown', (event) => {
       this.#onKey(event);
     });
+    this.#pin.addEventListener('change', () => {
+      this.#setFocus(this.#pin.checked ? (this.#focus ?? CENTRE) : null);
+    });
+    this.#levels.forEach((radio, level) => {
+      radio.addEventListener('change', () => {
+        this.#setLevel(level);
+      });
+    });
+    // Browsers may restore the controls of an earlier visit.
+    this.#pin.checked = false;
+    this.#setLevel(this.#level);
     new ResizeObserver(() => {
       this.#fit();
     }).observe(this.#element);
@@ -63,12 +88,12 @@ export class Stage {
     if (!run) return;
     const { palette, cellsPerDot } = this.#view;
     const raster = rasterize(this.#cells, run.field.width, this.#rect(run), cellsPerDot);
-    if (this.canvas.width !== raster.width || this.canvas.height !== raster.height) {
-      this.canvas.width = raster.width;
-      this.canvas.height = raster.height;
-      this.#fit();
+    const resized = this.picture.width !== raster.width || this.picture.height !== raster.height;
+    if (resized) {
+      this.picture.width = raster.width;
+      this.picture.height = raster.height;
     }
-    const image = this.#context.createImageData(raster.width, raster.height);
+    const image = this.#pictureContext.createImageData(raster.width, raster.height);
     const on = parseHexColor(palette.cells);
     const off = parseHexColor(palette.background);
     for (let i = 0; i < raster.dots.length; i++) {
@@ -78,7 +103,16 @@ export class Stage {
       image.data[i * 4 + 2] = b;
       image.data[i * 4 + 3] = 255;
     }
-    this.#context.putImageData(image, 0, 0);
+    this.#pictureContext.putImageData(image, 0, 0);
+    if (resized) this.#fit();
+    else this.#paint();
+  }
+
+  /** Copy the picture to the page, every dot a square of whole pixels. */
+  #paint(): void {
+    const { width, height } = this.#canvas;
+    this.#context.imageSmoothingEnabled = false;
+    this.#context.drawImage(this.picture, 0, 0, width, height);
     this.#drawLoupe();
   }
 
@@ -86,39 +120,85 @@ export class Stage {
     return cropRect(run.field, this.#view.crop);
   }
 
-  /** Largest whole number of device pixels per dot that fits, so dots stay even. */
+  /**
+   * Whole device pixels per dot where that nearly fills the room, so dots stay crisp. Otherwise
+   * the dots are drawn at the next whole size and the browser scales that down smoothly, which
+   * keeps them even at any size.
+   */
   #fit(): void {
-    const { width, height } = this.canvas;
+    const { width, height } = this.picture;
     const style = getComputedStyle(this.#element);
     const roomX = this.#element.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
     const roomY = this.#element.clientHeight - 2 * Number.parseFloat(style.paddingTop);
     const room = Math.min(roomX / width, roomY / height) * devicePixelRatio;
-    const scale = (room >= 1 ? Math.floor(room) : room) / devicePixelRatio;
-    this.canvas.style.inlineSize = `${String(width * scale)}px`;
-    this.canvas.style.blockSize = `${String(height * scale)}px`;
+    if (!(room > 0)) return;
+    const whole = Math.floor(room);
+    const scale = whole >= room * GOOD_FIT ? whole : room;
+    this.#canvas.width = width * Math.ceil(scale);
+    this.#canvas.height = height * Math.ceil(scale);
+    this.#canvas.style.inlineSize = `${String((width * scale) / devicePixelRatio)}px`;
+    this.#canvas.style.blockSize = `${String((height * scale) / devicePixelRatio)}px`;
+    this.#paint();
   }
 
-  #pointAt(event: PointerEvent): void {
-    const box = this.canvas.getBoundingClientRect();
-    this.#setFocus({
+  /** Where on the banner a pointer is, as fractions. */
+  #place(event: MouseEvent): { x: number; y: number } {
+    const box = this.#canvas.getBoundingClientRect();
+    return {
       x: (event.clientX - box.left) / box.width,
       y: (event.clientY - box.top) / box.height,
-    });
+    };
+  }
+
+  #isOnLoupe(event: MouseEvent): boolean {
+    const box = this.#loupe.getBoundingClientRect();
+    const dx = event.clientX - (box.left + box.width / 2);
+    const dy = event.clientY - (box.top + box.height / 2);
+    return Math.hypot(dx, dy) <= box.width / 2;
   }
 
   #onKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
       event.key
     ];
-    if (event.key === 'Escape') this.#setFocus(null);
-    if (!move) return;
+    if (event.key === 'Escape') {
+      this.#pin.checked = false;
+      this.#setFocus(null);
+    }
+    if (event.key === 'Enter' && !event.repeat) {
+      this.#pin.checked = !this.#pin.checked;
+      this.#setFocus(this.#focus ?? CENTRE);
+    }
+    if (event.key === '+' || event.key === '=') this.#setLevel(this.#level + 1);
+    if (event.key === '-') this.#setLevel(this.#level - 1);
+    if (!move || !this.#run) return;
     event.preventDefault();
     const [dx = 0, dy = 0] = move;
-    const from = this.#focus ?? { x: 0.5, y: 0.5 };
+    const from = this.#focus ?? CENTRE;
+    // Half of what the loupe shows, so that nothing is skipped on the way.
+    const rect = this.#rect(this.#run);
+    const step = this.#loupeSize() / this.#cellSize() / 2;
     this.#setFocus({
-      x: Math.min(1, Math.max(0, from.x + dx * 0.02)),
-      y: Math.min(1, Math.max(0, from.y + dy * 0.05)),
+      x: Math.min(1, Math.max(0, from.x + (dx * step) / rect.width)),
+      y: Math.min(1, Math.max(0, from.y + (dy * step) / rect.height)),
     });
+  }
+
+  #setLevel(level: number): void {
+    this.#level = Math.min(LOUPE_CELLS.length - 1, Math.max(0, level));
+    const radio = this.#levels[this.#level];
+    if (radio) radio.checked = true;
+    this.#drawLoupe();
+  }
+
+  #cellSize(): number {
+    return LOUPE_CELLS[this.#level] ?? LOUPE_CELLS[1];
+  }
+
+  /** Read from the style, because a hidden loupe has no size. */
+  #loupeSize(): number {
+    return Number.parseFloat(getComputedStyle(this.#loupe).inlineSize);
   }
 
   #setFocus(focus: { x: number; y: number } | null): void {
@@ -139,19 +219,21 @@ export class Stage {
       this.#loupe.width = pixels;
       this.#loupe.height = pixels;
     }
-    const canvasBox = this.canvas.getBoundingClientRect();
+    const canvasBox = this.#canvas.getBoundingClientRect();
     const stageBox = this.#element.getBoundingClientRect();
     const x = canvasBox.left - stageBox.left + focus.x * canvasBox.width - size / 2;
     const y = canvasBox.top - stageBox.top + focus.y * canvasBox.height - size / 2;
     this.#loupe.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
 
     const rect = this.#rect(run);
-    const span = size / LOUPE_CELL;
-    const left = rect.x + focus.x * rect.width - span / 2;
-    const top = rect.y + focus.y * rect.height - span / 2;
+    // Whole device pixels, so that the cells and the gaps between them stay sharp.
+    const cell = Math.round(this.#cellSize() * ratio);
+    const gap = Math.floor(cell / 4);
+    const span = pixels / cell;
+    const left = Math.round((rect.x + focus.x * rect.width - span / 2) * cell) / cell;
+    const top = Math.round((rect.y + focus.y * rect.height - span / 2) * cell) / cell;
     const context = this.#loupeContext;
     const { palette } = this.#view;
-    const cell = LOUPE_CELL * ratio;
     context.fillStyle = palette.background;
     context.fillRect(0, 0, pixels, pixels);
     context.fillStyle = palette.cells;
@@ -159,7 +241,7 @@ export class Stage {
       const cx = (index % run.field.width) - left;
       const cy = Math.floor(index / run.field.width) - top;
       if (cx > -1 && cy > -1 && cx < span && cy < span) {
-        context.fillRect(cx * cell, cy * cell, cell - ratio, cell - ratio);
+        context.fillRect(Math.round(cx * cell), Math.round(cy * cell), cell - gap, cell - gap);
       }
     }
   }
