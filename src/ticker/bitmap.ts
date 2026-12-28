@@ -14,10 +14,29 @@ export function getPixel(bitmap: Bitmap, column: number, row: number): boolean {
   return bitmap.bits[row * bitmap.columns + column] === 1;
 }
 
-export function withPixel(bitmap: Bitmap, column: number, row: number, lit: boolean): Bitmap {
+/** A square of the bitmap. */
+export interface Point {
+  readonly column: number;
+  readonly row: number;
+}
+
+/** Copy of the bitmap with a straight line of pixels set. Leaves out what falls off the edges. */
+export function withLine(bitmap: Bitmap, from: Point, to: Point, lit: boolean): Bitmap {
   const bits = bitmap.bits.slice();
-  bits[row * bitmap.columns + column] = lit ? 1 : 0;
+  const across = to.column - from.column;
+  const down = to.row - from.row;
+  const steps = Math.max(Math.abs(across), Math.abs(down));
+  for (let step = 0; step <= steps; step++) {
+    const part = steps === 0 ? 0 : step / steps;
+    const column = from.column + Math.round(across * part);
+    const row = from.row + Math.round(down * part);
+    if (hasSquare(bitmap, { column, row })) bits[row * bitmap.columns + column] = lit ? 1 : 0;
+  }
   return { ...bitmap, bits };
+}
+
+export function hasSquare(bitmap: Bitmap, { column, row }: Point): boolean {
+  return column >= 0 && row >= 0 && column < bitmap.columns && row < bitmap.rows;
 }
 
 /** Rows of `#` (lit) and anything else (dark), one string per row. */

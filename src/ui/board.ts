@@ -1,15 +1,10 @@
-import { getPixel, withPixel, type Bitmap } from '../ticker/bitmap';
+import { getPixel, hasSquare, withLine, type Bitmap, type Point } from '../ticker/bitmap';
 import { byId, context2d } from './dom';
 
 interface Listeners {
   /** A stroke is about to change the bitmap. */
   readonly onStroke: () => void;
   readonly onChange: (bitmap: Bitmap) => void;
-}
-
-interface Point {
-  readonly column: number;
-  readonly row: number;
 }
 
 const MIN_CELL = 10;
@@ -27,6 +22,8 @@ export class Board {
   #cursor: Point = { column: 0, row: 0 };
   /** Whether the current mouse stroke places or removes stones. */
   #placing: boolean | null = null;
+  /** Where the pointer was last seen in this stroke, which can be off the board. */
+  #last: Point = this.#cursor;
 
   constructor(bitmap: Bitmap, listeners: Listeners) {
     this.#bitmap = bitmap;
@@ -35,16 +32,18 @@ export class Board {
       // Touch keeps panning the board, so it edits on click instead.
       if (event.pointerType === 'touch' || event.button !== 0) return;
       const point = this.#locate(event);
-      if (!point) return;
+      if (!hasSquare(this.#bitmap, point)) return;
       this.#canvas.setPointerCapture(event.pointerId);
       this.#placing = !getPixel(this.#bitmap, point.column, point.row);
       this.#listeners.onStroke();
-      this.#place(point, this.#placing);
+      this.#place(point, point, this.#placing);
+      this.#last = point;
     });
     this.#canvas.addEventListener('pointermove', (event) => {
       if (this.#placing === null) return;
       const point = this.#locate(event);
-      if (point) this.#place(point, this.#placing);
+      this.#place(this.#last, point, this.#placing);
+      this.#last = point;
     });
     const endStroke = (): void => {
       this.#placing = null;
@@ -54,7 +53,7 @@ export class Board {
     this.#canvas.addEventListener('click', (event) => {
       if (!(event instanceof PointerEvent) || event.pointerType !== 'touch') return;
       const point = this.#locate(event);
-      if (point) this.#toggle(point);
+      if (hasSquare(this.#bitmap, point)) this.#toggle(point);
     });
     this.#canvas.addEventListener('keydown', (event) => {
       this.#onKey(event);
@@ -80,25 +79,27 @@ export class Board {
 
   #toggle(point: Point): void {
     this.#listeners.onStroke();
-    this.#place(point, !getPixel(this.#bitmap, point.column, point.row));
+    this.#place(point, point, !getPixel(this.#bitmap, point.column, point.row));
   }
 
-  #place(point: Point, lit: boolean): void {
-    this.#cursor = point;
-    if (getPixel(this.#bitmap, point.column, point.row) !== lit) {
-      this.#bitmap = withPixel(this.#bitmap, point.column, point.row, lit);
-      this.#listeners.onChange(this.#bitmap);
+  /** Set every square from one point to another, so a fast stroke has no gaps. */
+  #place(from: Point, to: Point, lit: boolean): void {
+    if (hasSquare(this.#bitmap, to)) this.#cursor = to;
+    const next = withLine(this.#bitmap, from, to, lit);
+    if (next.bits.some((bit, index) => bit !== this.#bitmap.bits[index])) {
+      this.#bitmap = next;
+      this.#listeners.onChange(next);
     }
     this.#draw();
   }
 
-  #locate(event: MouseEvent): Point | null {
+  /** The square under the pointer. Off the board it counts on past the edges. */
+  #locate(event: MouseEvent): Point {
     const box = this.#canvas.getBoundingClientRect();
-    const column = Math.floor((event.clientX - box.left) / this.#cell);
-    const row = Math.floor((event.clientY - box.top) / this.#cell);
-    const inside =
-      column >= 0 && row >= 0 && column < this.#bitmap.columns && row < this.#bitmap.rows;
-    return inside ? { column, row } : null;
+    return {
+      column: Math.floor((event.clientX - box.left) / this.#cell),
+      row: Math.floor((event.clientY - box.top) / this.#cell),
+    };
   }
 
   #onKey(event: KeyboardEvent): void {

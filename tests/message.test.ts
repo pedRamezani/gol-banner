@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { decodeRle, encodeRle } from '../src/life/rle';
-import { getPixel, inkWidth, resizeColumns, type Bitmap } from '../src/ticker/bitmap';
+import {
+  createBitmap,
+  getPixel,
+  inkWidth,
+  resizeColumns,
+  withLine,
+  type Bitmap,
+} from '../src/ticker/bitmap';
 import { LETTERINGS, letteringRows, setText, unsupportedCharacters } from '../src/ticker/font';
 import { PERIOD } from '../src/ticker/machine';
 import { planLoop, SPEEDS } from '../src/ticker/plan';
@@ -63,6 +70,27 @@ describe('resizeColumns', () => {
   it('keeps the pixels both widths share', () => {
     const bitmap = randomBitmap(20, 5, 0.5);
     expect(resizeColumns(resizeColumns(bitmap, 30), 20)).toEqual(bitmap);
+  });
+});
+
+describe('withLine', () => {
+  const empty = createBitmap(6, 3);
+
+  it('leaves no gap between two squares', () => {
+    const drawn = withLine(empty, { column: 5, row: 2 }, { column: 0, row: 0 }, true);
+    expect(print(drawn)).toEqual(['##....', '..##..', '....##']);
+  });
+
+  it('sets a single square, and clears it again', () => {
+    const square = { column: 2, row: 1 };
+    const drawn = withLine(empty, square, square, true);
+    expect(print(drawn)).toEqual(['......', '..#...', '......']);
+    expect(withLine(drawn, square, square, false)).toEqual(empty);
+  });
+
+  it('runs up to the edge when an end is off the board', () => {
+    const drawn = withLine(empty, { column: 3, row: 1 }, { column: 9, row: 1 }, true);
+    expect(print(drawn)).toEqual(['......', '...###', '......']);
   });
 });
 
