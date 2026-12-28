@@ -38,11 +38,13 @@ export interface Ticker {
   readonly field: Field;
   /** Generations until the tape reads the same again. */
   readonly loopGenerations: number;
-  /** Rows of the field covered by the tape, top inclusive, bottom exclusive. */
+  /** The part of the field that only ships cross: rows from `top` up to `bottom`, columns up to `right`. */
   readonly tape: { readonly top: number; readonly bottom: number; readonly right: number };
 }
 
 const MARGIN = 24;
+/** Text columns the machine and its gliders reach left of the first ship on the outer rows. */
+const MACHINE_COLUMNS = 3;
 /** Centres of the two galaxy columns, left of the eaters. */
 const GALAXY_OFFSETS = [-10, -29] as const;
 
@@ -146,7 +148,7 @@ export function buildTicker(options: TickerOptions): Ticker {
     tape: {
       top: -ROW_CELLS / 2 - top,
       bottom: (rows - 1) * ROW_CELLS + ROW_CELLS / 2 - top,
-      right: -left,
+      right: -left - MACHINE_COLUMNS * COLUMN_CELLS,
     },
   };
 }
