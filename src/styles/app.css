@@ -1233,6 +1233,10 @@ kbd {
   }
 }
 @media (max-width: 40rem) {
+  /* Some slack, as text is a little wider on some systems. */
+  .bar {
+    column-gap: var(--space-xs);
+  }
   .bar-actions {
     gap: 0;
   }
@@ -1326,7 +1330,7 @@ kbd {
   }
 }
 /* The logo leads to the editor as well. */
-@media (max-width: 22rem) {
+@media (max-width: 22.49rem) {
   .bar nav li:first-child {
     display: none;
   }

@@ -1109,7 +1109,7 @@ test('keeps the header in place between the pages, and the footer at the lower e
         return [x, y, width].map(Math.round).join(' ');
       }),
     );
-  for (const width of [1280, 700, 375]) {
+  for (const width of [1280, 700, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#text=Hi');
     await expect(page.locator('#theme .icon')).toBeVisible();
