@@ -1,4 +1,5 @@
 import {
+  bitmapFromRows,
   createBitmap,
   inkWidth,
   resizeColumns,
@@ -19,6 +20,7 @@ import { embedCode } from './ui/embed';
 import { Exports } from './ui/exports';
 import { setIcon, setIconLabel } from './ui/icons';
 import { pixelPicture } from './ui/pixels';
+import { scrubByWheel, showFill } from './ui/number-field';
 import { loopOf, Player } from './ui/player';
 import { isPreset, PRESETS } from './ui/presets';
 import { Replay } from './ui/replay';
@@ -31,6 +33,7 @@ import {
   isBannerView,
   MAX_DRAWING,
   startSettings,
+  TAPE,
   type Settings,
 } from './ui/settings';
 import { carrySettings, setUpShell } from './ui/shell';
@@ -39,6 +42,7 @@ import { Solo } from './ui/solo';
 import { Stage } from './ui/stage';
 import { toast } from './ui/toast';
 
+const GLIDER = bitmapFromRows(['.#.', '..#', '###']);
 const REBUILD_DELAY_MS = 120;
 /** Long enough that dragging through colours does not announce every step. */
 const WARNING_DELAY_MS = 400;
@@ -51,9 +55,11 @@ const controls = byId('controls', HTMLFormElement);
 const text = byId('text', HTMLInputElement);
 const textHelp = byId('text-help', HTMLElement);
 const gap = byId('gap', HTMLInputElement);
-const gapValue = byId('gap-value', HTMLElement);
+const gapLess = byId('gap-less', HTMLButtonElement);
+const gapMore = byId('gap-more', HTMLButtonElement);
 const tape = byId('tape', HTMLInputElement);
-const tapeValue = byId('tape-value', HTMLElement);
+const tapeNumber = byId('tape-number', HTMLInputElement);
+const presetName = byId('preset-name', HTMLElement);
 const galaxies = byId('galaxies', HTMLInputElement);
 const banner = byId('banner', HTMLCanvasElement);
 const play = byId('play', HTMLButtonElement);
@@ -108,15 +114,11 @@ const presetButtons = PRESETS.map((preset) => {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'preset';
-  const sample = document.createElement('span');
-  sample.className = 'preset-sample';
-  sample.style.color = preset.palette.cells;
-  sample.style.background = preset.palette.background ?? '';
-  sample.append(pixelPicture(setText('Life', 'light')));
-  const name = document.createElement('span');
-  name.className = 'preset-name';
-  name.textContent = preset.name;
-  button.append(sample, name);
+  button.ariaLabel = preset.name;
+  button.title = preset.name;
+  button.style.color = preset.palette.cells;
+  button.style.background = preset.palette.background ?? '';
+  button.append(pixelPicture(GLIDER));
   button.addEventListener('click', () => {
     update({ palette: preset.palette });
   });
@@ -248,14 +250,18 @@ function syncControls(): void {
   if (text.value !== settings.text) text.value = settings.text;
   syncGap();
   tape.value = String(settings.tapeColumns);
-  tapeValue.textContent = `${String(settings.tapeColumns)} columns`;
-  tape.setAttribute('aria-valuetext', tapeValue.textContent);
+  tape.setAttribute('aria-valuetext', `${String(settings.tapeColumns)} columns`);
+  showFill(tape);
+  // Not while the user types: 4 is on the way to 45.
+  if (document.activeElement !== tapeNumber) tapeNumber.value = String(settings.tapeColumns);
   galaxies.checked = settings.galaxies;
   cellsPicker.setValue(settings.palette.cells);
   paperPicker.setValue(settings.palette.background);
   for (const [button, preset] of presetButtons) {
     button.ariaPressed = String(isPreset(preset, settings.palette));
   }
+  presetName.textContent =
+    PRESETS.find((preset) => isPreset(preset, settings.palette))?.name ?? 'Custom';
   scheduleColorWarning();
   const changed = [
     settings.cellsPerDot !== DEFAULTS.cellsPerDot,
@@ -298,14 +304,18 @@ function scheduleColorWarning(): void {
   }, WARNING_DELAY_MS);
 }
 
-/** The slider counts through the spacings that differ, not through columns. */
-function syncGap(): void {
+/** The spacings that lead to different loops, and which of them is set. */
+function gapChoices(): { gaps: number[]; chosen: number } {
   const gaps = usefulGaps(inkWidth(printed(settings)), GAP);
-  const chosen = gaps.findIndex((useful) => useful >= settings.gap);
-  gap.max = String(gaps.length - 1);
-  gap.value = String(chosen);
-  gap.setAttribute('aria-valuetext', `At least ${String(gaps[chosen])} columns`);
-  gapValue.textContent = `${String(gaps[chosen])}+ columns`;
+  return { gaps, chosen: gaps.findIndex((useful) => useful >= settings.gap) };
+}
+
+function syncGap(): void {
+  const { gaps, chosen } = gapChoices();
+  gap.value = String(gaps[chosen]);
+  gap.setAttribute('aria-valuetext', `At least ${gap.value} columns`);
+  gapLess.disabled = chosen === 0;
+  gapMore.disabled = chosen === gaps.length - 1;
 }
 
 /** The line under the message, and whether it is a warning. */
@@ -396,6 +406,7 @@ function syncPosition({ plan, frames }: Run, cells: number): void {
   const simulating = frames.length < plan.frames;
   const focused = document.activeElement === seek;
   seek.value = String(player.generation);
+  showFill(seek);
   // Screen readers may read out every change of the slider in focus and of the readout. So
   // the slider only follows playback while it is elsewhere, and the readout stays quiet
   // where it would interrupt or repeat what the slider says.
@@ -480,10 +491,9 @@ onChoice('zoom', [8, 4, 2], (cellsPerDot) => {
 onChoice('scale', [1, 2, 3], (scale) => {
   update({ scale });
 });
-gap.addEventListener('input', () => {
-  // Undo does not cover the slider, so its spacing holds for the earlier steps too.
-  const chosen = usefulGaps(inkWidth(printed(settings)), GAP)[gap.valueAsNumber];
+function setGap(chosen: number | undefined): void {
   if (chosen === undefined) return;
+  // Undo does not cover the spacing, so this one holds for the earlier steps too.
   ownGap = null;
   const respace = (step: Step): Step => ({
     settings: { ...step.settings, gap: chosen },
@@ -492,9 +502,52 @@ gap.addEventListener('input', () => {
   history = history.map(respace);
   undone = undone.map(respace);
   update({ gap: chosen });
+}
+/** Go to the next spacing that makes a difference. Those in between lead to the same loop. */
+function stepGap(steps: number): void {
+  const { gaps, chosen } = gapChoices();
+  setGap(gaps[Math.min(gaps.length - 1, Math.max(0, chosen + steps))]);
+}
+for (const [button, step] of [
+  [gapLess, -1],
+  [gapMore, 1],
+] as const) {
+  button.addEventListener('click', () => {
+    stepGap(step);
+    // A button that gets disabled loses the focus.
+    if (button.disabled) gap.focus();
+  });
+}
+gap.addEventListener('change', () => {
+  const { gaps } = gapChoices();
+  const typed = gap.valueAsNumber;
+  setGap(Number.isNaN(typed) ? undefined : (gaps.find((useful) => useful >= typed) ?? gaps.at(-1)));
+  syncGap();
 });
+gap.addEventListener('keydown', (event) => {
+  const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  stepGap(step);
+});
+scrubByWheel(gap, stepGap);
 tape.addEventListener('input', () => {
   update({ tapeColumns: tape.valueAsNumber });
+});
+function setTape(columns: number): void {
+  if (Number.isNaN(columns)) return;
+  update({ tapeColumns: Math.min(TAPE.max, Math.max(TAPE.min, Math.round(columns))) });
+}
+tapeNumber.addEventListener('input', () => {
+  if (tapeNumber.validity.valid) setTape(tapeNumber.valueAsNumber);
+});
+tapeNumber.addEventListener('change', () => {
+  setTape(tapeNumber.valueAsNumber);
+  tapeNumber.value = String(settings.tapeColumns);
+});
+scrubByWheel(tapeNumber, (steps) => {
+  setTape(settings.tapeColumns + steps * Number(tape.step));
+  tapeNumber.value = String(settings.tapeColumns);
 });
 galaxies.addEventListener('change', () => {
   update({ galaxies: galaxies.checked });
@@ -594,6 +647,11 @@ jumpTo.addEventListener('focus', () => {
   jumpTo.select();
 });
 jumpTo.addEventListener('blur', () => {
+  jumpTo.value = String(player.generation);
+});
+scrubByWheel(jumpTo, (steps) => {
+  pause();
+  player.seek(player.generation + steps);
   jumpTo.value = String(player.generation);
 });
 

@@ -1,4 +1,6 @@
 import type { Plugin } from 'vite';
+import { getPixel } from './src/ticker/bitmap.ts';
+import { setText } from './src/ticker/font.ts';
 
 /** The page a header is for. Both are listed in every header, and the current one is marked. */
 const PAGES = [
@@ -22,7 +24,7 @@ const EARLY_SCRIPT = `
         const theme = choice === 'light' || choice === 'dark' ? choice : system;
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="theme-color"]').content =
-          theme === 'dark' ? '#101418' : '#eef1f2';
+          theme === 'dark' ? '#0c100e' : '#fbfcfb';
       };
       window.applyTheme();
       document.documentElement.classList.toggle('embedded', window.parent !== window);
@@ -32,18 +34,32 @@ const EARLY_SCRIPT = `
       );
     `;
 
-const FONTS = [
-  'golos-text/files/golos-text-latin-wght-normal.woff2',
-  'pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2',
-];
+const FONT = '/node_modules/@fontsource-variable/recursive/files/recursive-latin-mono-normal.woff2';
 
-const HEAD = `<meta name="theme-color" content="#eef1f2" />
+const HEAD = `<meta name="theme-color" content="#fbfcfb" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    ${FONTS.map((file) => `<link rel="preload" href="/node_modules/@fontsource-variable/${file}" as="font" type="font/woff2" crossorigin />`).join('\n    ')}
+    <link rel="preload" href="${FONT}" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/styles/app.css" />
     <script>${EARLY_SCRIPT}</script>`;
 
-/** `data-carry` links take the settings after the # along, see `src/ui/shell.ts`. */
+/** Words in the lettering that the machine prints, for titles. Screen readers get the text. */
+function pixelText(text: string): string {
+  const bitmap = setText(text, 'light');
+  let path = '';
+  for (let y = 0; y < bitmap.rows; y++) {
+    for (let x = 0; x < bitmap.columns; x++) {
+      if (getPixel(bitmap, x, y)) path += `M${String(x)} ${String(y)}h1v1h-1z`;
+    }
+  }
+  const size = `width="${String(bitmap.columns)}" height="${String(bitmap.rows)}"`;
+  return `<svg class="pixel-text" viewBox="0 0 ${String(bitmap.columns)} ${String(bitmap.rows)}" ${size} style="--columns: ${String(bitmap.columns)}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${path}"/></svg><span class="visually-hidden">${text}</span>`;
+}
+
+/**
+ * What the pages share stands at the outer ends, so it keeps its place from one page to the other:
+ * the buttons of a page are between them. `data-carry` links take the settings after the # along, see
+ * `src/ui/shell.ts`.
+ */
 function header(file: string, actions: string): string {
   // The name of the site is the title of the editor. Other pages have their own.
   const name = file === 'index.html' ? 'h1' : 'p';
@@ -52,27 +68,22 @@ function header(file: string, actions: string): string {
       `<li><a href="${page.href}" data-carry${page.file === file ? ' aria-current="page"' : ''}>${page.name}</a></li>`,
   ).join('\n          ');
   return `<header class="bar">
-      <${name} class="wordmark">
-        <a href="./" data-carry><img src="/favicon.svg" alt="" width="32" height="32" /><span>GoL Banner</span></a>
-      </${name}>
-      <p class="tagline">Your words, printed by a machine that runs on Conway’s Game of Life.</p>
+      <div class="brand">
+        <${name} class="wordmark">
+          <a href="./" data-carry><img src="/favicon.svg" alt="" width="28" height="28" /><span class="wordmark-name">${pixelText('GoL Banner')}</span></a>
+        </${name}>
+        <p class="tagline">A living ticker for your words.</p>
+      </div>
       <nav aria-label="Pages">
         <ul>
           ${links}
         </ul>
       </nav>
       <div class="bar-actions">
-        <button type="button" class="icon-button" id="theme" data-icon="monitor" popovertarget="theme-panel" aria-label="Theme" title="Theme"></button>
         ${actions}
+        <button type="button" class="icon-button" id="theme" data-icon="monitor" aria-label="Theme" title="Theme"></button>
       </div>
-    </header>
-    <div class="pop theme-panel" id="theme-panel" popover role="dialog" aria-label="Theme">
-      <div class="segments" role="radiogroup" aria-label="Theme">
-        <label><input type="radio" name="theme" value="system" /><span>System</span></label>
-        <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
-        <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
-      </div>
-    </div>`;
+    </header>`;
 }
 
 const FOOTER = `<footer class="credits">
@@ -84,9 +95,9 @@ const FOOTER = `<footer class="credits">
     </footer>`;
 
 /**
- * Puts what the pages share in place of three comments: `<!-- shell:head -->`,
- * `<!-- shell:header -->`, whose comment may hold the buttons of the page, and
- * `<!-- shell:footer -->`.
+ * Puts what the pages share in place of comments: `<!-- shell:head -->`, `<!-- shell:header -->`,
+ * whose comment may hold the buttons of the page, and `<!-- shell:footer -->`. The words in
+ * `<!-- shell:pixels Some words -->` become pixels.
  */
 export function siteShell(): Plugin {
   return {
@@ -101,6 +112,7 @@ export function siteShell(): Plugin {
           .replace(/<!-- shell:header\s([\s\S]*?)-->/, (_, actions: string) =>
             header(file, actions.trim()),
           )
+          .replace(/<!-- shell:pixels (.*?) -->/, (_, text: string) => pixelText(text))
           .replace('<!-- shell:footer -->', () => FOOTER);
       },
     },

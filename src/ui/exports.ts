@@ -79,7 +79,9 @@ export class Exports {
   #sync(): void {
     const format = this.#format;
     const isPicture = format !== 'rle';
-    byId('scale-field', HTMLElement).hidden = !isPicture;
+    // Both keep their room, so the panel is as high for every format.
+    byId('scale-field', HTMLElement).classList.toggle('away', !isPicture);
+    byId('rle-note', HTMLElement).classList.toggle('away', isPicture);
     this.#copyRle.hidden = isPicture;
     this.#copyRle.disabled = !this.#ready;
     const busy = this.#drawing !== null && (format === 'gif' || format === 'video');
@@ -101,7 +103,6 @@ export class Exports {
       : { size: '', warning: '' };
     write(this.#size, size);
     write(this.#warning, warning);
-    this.#warning.hidden = warning === '';
   }
 
   /** On the button and not in the status, which would read out every step. */
@@ -237,7 +238,7 @@ export function describeExport(
 ): { size: string; warning: string } {
   if (format === 'rle') {
     const cells = `${number.format(field.width)} × ${number.format(field.height)} cells`;
-    return { size: `The whole machine for Golly, ${cells}`, warning: '' };
+    return { size: cells, warning: '' };
   }
   const { width, height } = pictureSize(field, settings);
   const pixels = `${dots(width)} × ${dots(height)} pixels`;

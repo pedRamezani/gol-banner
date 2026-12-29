@@ -65,7 +65,7 @@ export class ColorPicker {
     this.#trigger.type = 'button';
     this.#trigger.className = 'button color-trigger';
     this.#trigger.setAttribute('popovertarget', id);
-    this.#trigger.append(chip, label, createIcon('chevron'));
+    this.#trigger.append(chip, label);
 
     this.#panel.id = id;
     this.#panel.className = 'pop color-panel';

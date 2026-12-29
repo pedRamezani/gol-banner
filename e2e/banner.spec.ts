@@ -153,7 +153,7 @@ test('leaves the background out and says what the files look like', async ({ pag
   const warning = page.locator('#export-warning');
   await page.keyboard.press('Escape');
   await openPanel(page, 'export');
-  await expect(warning).toBeHidden();
+  await expect(warning).toBeEmpty();
   const video = page.getByRole('radio', { name: 'Video', exact: true });
   if (await video.isVisible()) {
     await video.check();
@@ -163,7 +163,7 @@ test('leaves the background out and says what the files look like', async ({ pag
   await page.getByRole('button', { name: 'Background', exact: true }).click();
 
   await panel.getByRole('button', { name: 'Navy' }).click();
-  await expect(warning).toBeHidden();
+  await expect(warning).toBeEmpty();
   await expect(page.getByRole('button', { name: 'Swap' })).toBeEnabled();
 });
 
@@ -260,15 +260,14 @@ test('clears the board and moves the drawing, one undo step each', async ({ page
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
-test('gives the spacing back after Golly’s banner, unless the slider moved', async ({ page }) => {
+test('gives the spacing back after Golly’s banner, unless it was changed', async ({ page }) => {
   await page.goto('/#gap=10');
   await ready(page);
   const slider = page.locator('#gap');
-  // The slider counts through stops, so the columns are read from the address.
+  // The field shows the useful gap, so the columns are read from the address.
   const columns = (): number => linked(page).gap;
   const label = await slider.getAttribute('aria-valuetext');
-  const shown = await page.locator('#gap-value').innerText();
-  expect(label).toBe(`At least ${shown.replace('+', '')}`);
+  expect(label).toBe(`At least ${await slider.inputValue()} columns`);
   const golly = (): Promise<void> => loadExample(page, 'Golly’s banner');
   const reset = page.getByRole('button', { name: 'Back to lettering' });
   const undo = page.getByRole('button', { name: 'Undo' });
@@ -284,14 +283,15 @@ test('gives the spacing back after Golly’s banner, unless the slider moved', a
   await expect.poll(columns).toBe(10);
 
   await golly();
-  await slider.press('End');
+  await slider.fill('24');
+  await slider.press('Enter');
   await expect.poll(columns).toBe(24);
   await undo.click();
   await expect(page).not.toHaveURL(/pixels=/);
   expect(columns()).toBe(24);
   await golly();
   await expect.poll(columns).toBe(4);
-  await slider.press('ArrowRight');
+  await slider.press('ArrowUp');
   await expect.poll(columns).toBeGreaterThan(4);
   const chosen = columns();
   expect(chosen).toBeLessThan(24);
@@ -493,16 +493,24 @@ test('only offers spacings that change the loop', async ({ page }) => {
   const gap = page.locator('#gap');
   const readout = page.locator('#readout');
   const loops = new Set<string | undefined>();
-  await gap.press('Home');
-  const steps = Number(await gap.getAttribute('max'));
-  for (let step = 0; step <= steps; step++) {
-    if (step > 0) await gap.press('ArrowRight');
-    await expect(gap).toHaveValue(String(step));
+  await gap.fill('2');
+  await gap.press('Enter');
+  const more = page.getByRole('button', { name: 'More space' });
+  await expect(page.getByRole('button', { name: 'Less space' })).toBeDisabled();
+  let choices = 0;
+  for (;;) {
+    choices++;
     await page.waitForTimeout(200);
     await ready(page);
     loops.add(/of ([\d,]+)/.exec(await readout.innerText())?.[1]);
+    if (await more.isDisabled()) break;
+    const before = await gap.inputValue();
+    if (choices % 2 === 0) await gap.press('ArrowUp');
+    else await more.click();
+    await expect(gap).not.toHaveValue(before);
   }
-  expect(loops.size).toBe(steps + 1);
+  expect(choices).toBeGreaterThan(2);
+  expect(loops.size).toBe(choices);
 });
 
 test('copes with an empty message and the longest one', async ({ page }) => {
@@ -785,13 +793,13 @@ test('works the magnifier by keyboard alone', async ({ page }) => {
 test('starts with a readable tape on phones without changing links', async ({ page, isMobile }) => {
   await page.goto('/');
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part machine')).toBeChecked();
   const link = page.url();
   await page.setViewportSize(isMobile ? { width: 1280, height: 800 } : { width: 375, height: 800 });
   await page.goto('about:blank');
   await page.goto(link);
   await ready(page);
-  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part of machine')).toBeChecked();
+  await expect(page.getByLabel(isMobile ? 'Tape only' : 'Part machine')).toBeChecked();
 });
 
 test('shows slider values without moving the page', async ({ page }) => {
@@ -804,10 +812,66 @@ test('shows slider values without moving the page', async ({ page }) => {
     ['160', '160 columns'],
   ] as const) {
     await page.locator('#tape').fill(value);
-    await expect(page.locator('#tape-value')).toHaveText(columns);
+    await expect(page.locator('#tape-number')).toHaveValue(value);
     await expect(page.locator('#tape')).toHaveAttribute('aria-valuetext', columns);
     expect(await height()).toBe(before);
   }
+});
+
+test('changes numbers with the wheel, but not while the page scrolls past', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Phones have no wheel');
+  await page.goto('/#text=Hi&tape=100');
+  await ready(page);
+  const number = page.locator('#tape-number');
+  const gap = page.locator('#gap');
+  const start = Number(await number.inputValue());
+  await number.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => scrollY);
+  await number.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => Number(await number.inputValue())).toBeGreaterThan(start);
+  await page.mouse.wheel(0, 100);
+  await expect(number).toHaveValue(String(start));
+  const space = Number(await gap.inputValue());
+  await gap.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => Number(await gap.inputValue())).toBeGreaterThan(space);
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+
+  // A scroll that began elsewhere goes on over the field.
+  await number.evaluate((field) => {
+    const wheel = (target: Element): boolean =>
+      target.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }),
+      );
+    wheel(document.body);
+    wheel(field);
+  });
+  await expect(number).toHaveValue(String(start));
+});
+
+test('keeps the export panel and its buttons in place for every format', async ({ page }) => {
+  await page.goto('/#text=Hi');
+  await ready(page);
+  await openPanel(page, 'export');
+  const places = new Set<string>();
+  for (const name of ['GIF', 'Video', 'PNG', 'RLE']) {
+    const format = page.getByRole('radio', { name, exact: true });
+    if (!(await format.isVisible())) continue;
+    await format.check();
+    places.add(
+      await page.evaluate(() =>
+        ['#export-panel', '#download']
+          .map((id) => document.querySelector(id)?.getBoundingClientRect())
+          .map((box) => `${String(box?.top)} ${String(box?.bottom)}`)
+          .join(),
+      ),
+    );
+  }
+  expect(places.size).toBe(1);
 });
 
 test('keeps a smaller banner in view that never covers the focused control', async ({ page }) => {
@@ -850,8 +914,8 @@ test('keeps a smaller banner in view that never covers the focused control', asy
     await page.keyboard.press('Shift+Tab');
   }
 
-  await page.locator('#tape').evaluate((el) => {
-    el.scrollIntoView({ block: 'center' });
+  await page.evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
   });
   await expect.poll(async () => (await measure()).top).toBeGreaterThanOrEqual(0);
   const { x, y, bottom } = await measure();
@@ -1007,22 +1071,21 @@ test('keeps a chosen theme on every page, and out of the link', async ({ page })
       getComputedStyle(document.documentElement).colorScheme,
       document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? '',
     ]);
-  const light = ['light', 'light', '#eef1f2'];
-  const dark = ['dark', 'dark', '#101418'];
+  const light = ['light', 'light', '#fbfcfb'];
+  const dark = ['dark', 'dark', '#0c100e'];
   const button = page.locator('#theme');
+  // Each press goes on to the next of three: same as system, light, dark.
   for (const [system, name, expected] of [
-    ['dark', 'Light', light],
-    ['light', 'Dark', dark],
+    ['dark', 'light', light],
+    ['light', 'dark', dark],
   ] as const) {
     await page.emulateMedia({ colorScheme: system });
     await page.goto('about:blank');
     await page.goto('/#text=Hi');
     const link = page.url();
     await button.press('Enter');
-    // By keyboard alone, so the switch needs no pointer.
-    await page.locator('#theme-panel').getByRole('radio', { name }).press('Space');
     expect(await theme()).toEqual(expected);
-    await expect(button).toHaveAccessibleName(`Theme: ${name.toLowerCase()}`);
+    await expect(button).toHaveAccessibleName(`Theme: ${name}`);
     expect(page.url()).toBe(link);
     await page.reload();
     expect(await theme()).toEqual(expected);
@@ -1030,10 +1093,38 @@ test('keeps a chosen theme on every page, and out of the link', async ({ page })
     expect(await theme()).toEqual(expected);
   }
   await button.click();
-  await page.locator('#theme-panel').getByRole('radio', { name: 'System' }).check();
+  await expect(button).toHaveAccessibleName('Theme: same as system');
   expect(await theme()).toEqual(light);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(theme).toEqual(dark);
+});
+
+test('keeps the header in place between the pages, and the footer at the lower end', async ({
+  page,
+}) => {
+  const places = (): Promise<string[]> =>
+    page.locator('.wordmark, .bar nav a, #theme').evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width } = element.getBoundingClientRect();
+        return [x, y, width].map(Math.round).join(' ');
+      }),
+    );
+  for (const width of [1280, 700, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#text=Hi');
+    await expect(page.locator('#theme .icon')).toBeVisible();
+    const editor = await places();
+    await page.goto('/how-it-works.html');
+    await expect(page.locator('#theme .icon')).toBeVisible();
+    expect(await places()).toEqual(editor);
+  }
+
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  await page.goto('/');
+  const below = await page
+    .locator('.credits')
+    .evaluate((el) => innerHeight - el.getBoundingClientRect().bottom);
+  expect(below).toBeCloseTo(0, 0);
 });
 
 test('starts with a preset and changes both colours in one click', async ({ page }) => {
@@ -1065,7 +1156,7 @@ test('fits the header, the toolbars and the message where they belong', async ({
   await page.goto('/');
   await expect(page.locator('#text')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#presets')).toBeInViewport({ ratio: 1 });
-  expect((await heights())['.toolbar']).toBeLessThan(60);
+  expect((await heights())['.toolbar']).toBeLessThan(65);
 
   await page.setViewportSize({ width: 375, height: 700 });
   const phone = await heights();
@@ -1102,8 +1193,8 @@ test('offers play, share and export beside the small banner', async ({ page }) =
   await ready(page);
   const side = page.locator('#stage-side');
   await expect(side).toBeHidden();
-  await page.locator('#tape').evaluate((el) => {
-    el.scrollIntoView({ block: 'center' });
+  await page.evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
   });
   await expect(side).toBeVisible();
   const scrolled = await page.evaluate(() => scrollY);
