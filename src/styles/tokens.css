@@ -12,25 +12,25 @@
   --checks-dark: repeating-conic-gradient(var(--color-slate-2) 0 25%, var(--color-slate) 0 50%) 0
     0 / 16px 16px;
 
-  /* Neutral greys, and one green for what matters. `page` lies under the panels, `sunken` is for
-   * what is hovered or set back on them. */
-  --color-page: #eef1f2;
+  /* Greys with a hint of the green, and one green for what matters. Nothing has a frame: `sunken`
+   * is the fill of controls, `raised` the chosen or hovered part of one. */
+  --color-page: #fbfcfb;
   --color-panel: #ffffff;
-  --color-sunken: #e6eaec;
-  --color-pressed: #d6dcdf;
-  /* `line` only separates; `border` marks a control and has a contrast of 3:1. */
-  --color-line: #d5dbde;
-  --color-border: #7b8791;
-  --color-text: #15191f;
-  --color-muted: #535d67;
-  --color-accent: #17694f;
-  --color-accent-2: #0f4f3b;
+  --color-sunken: #edf1ee;
+  --color-raised: #d9e0dc;
+  --color-line: #dfe5e1;
+  /* Only under fields and where a line has to be seen: a contrast of 3:1. */
+  --color-border: #74817a;
+  --color-text: #101512;
+  --color-muted: #55605a;
+  --color-accent: #0b7148;
+  --color-accent-2: #075636;
   --color-accent-ink: #ffffff;
   --color-focus: var(--color-accent);
   --color-error: #a3271b;
   --color-warning: #7a4b00;
   --color-warning-back: #fff1d1;
-  --color-shade: rgb(21 25 31 / 28%);
+  --color-shade: rgb(16 21 18 / 24%);
 
   /* Kaya, the yellow wood of a Go board, only for the pixel board. */
   --color-wood: oklch(86% 0.08 84);
@@ -38,8 +38,7 @@
   --color-stone: var(--color-slate);
   --color-wood-focus: oklch(38% 0.15 262);
 
-  --font-body: 'Golos Text', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Pixelify Sans', var(--font-body);
+  --font-body: 'Recursive', ui-sans-serif, system-ui, sans-serif;
 
   /* Three of them make the page: `xs` inside a setting, `md` between settings, `lg` between
    * groups. */
@@ -52,16 +51,16 @@
   --space-xl: 48px;
   --space-2xl: 64px;
 
-  /* Page title, section heading, running text and fields, label, help. */
-  --text-title: 2rem;
-  --text-heading: 1.25rem;
+  /* Section heading, running text and fields, label, help, and figures in a control. */
+  --text-heading: 1.0625rem;
   --text-body: 1rem;
-  --text-label: 0.9375rem;
+  --text-label: 0.875rem;
   --text-help: 0.8125rem;
+  --text-tiny: 0.6875rem;
   --weight-normal: 400;
   --weight-strong: 600;
 
-  --control: 40px;
+  --control: 36px;
   --loupe: 200px;
   --picker: 280px;
   --header: 64px;
@@ -70,10 +69,9 @@
   --stage-compact: clamp(112px, 20svh, 180px);
   --container: 1440px;
   --gutter: 40px;
-  --panel-padding: 20px;
-  --radius: 6px;
+  --radius: 5px;
   --radius-inner: 3px;
-  --radius-panel: 10px;
+  --radius-panel: 8px;
   --radius-round: 999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;
@@ -82,17 +80,17 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-page: #101418;
-  --color-panel: #1a2026;
-  --color-sunken: #262e36;
-  --color-pressed: #333d46;
-  --color-line: #303a43;
-  --color-border: #6c7883;
-  --color-text: #e9edef;
-  --color-muted: #a3aeb8;
-  --color-accent: #6fcfa6;
-  --color-accent-2: #95e0c0;
-  --color-accent-ink: #0d1512;
+  --color-page: #0c100e;
+  --color-panel: #141a17;
+  --color-sunken: #19201c;
+  --color-raised: #2c3631;
+  --color-line: #232c27;
+  --color-border: #6b7a72;
+  --color-text: #ecf2ee;
+  --color-muted: #9caaa2;
+  --color-accent: #58e08f;
+  --color-accent-2: #8aefb2;
+  --color-accent-ink: #06140c;
   --color-error: #ff9c8c;
   --color-warning: #f4c56a;
   --color-warning-back: #38290c;
@@ -112,7 +110,6 @@
 @media (max-width: 40rem) {
   :root {
     --gutter: 16px;
-    --panel-padding: 12px;
     --control: 44px;
     --loupe: 160px;
     --header: 56px;

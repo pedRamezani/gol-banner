@@ -59,12 +59,44 @@ const LABELS: readonly Label[] = [
   { part: 'loop', text: 'Loop', x: 0, y: -92, side: 'middle' },
   { part: 'copier', text: 'Copier', x: COPIER.x - 4, y: -42, side: 'right' },
   { part: 'launcher', text: 'Launcher', x: LAUNCHER.x + LAUNCHER.width + 4, y: -8, side: 'left' },
-  { part: 'spaceships', text: 'Spaceships', x: -66, y: 14, side: 'left' },
-  { part: 'eater', text: 'Eater', x: VIEW.x + 2, y: 14, side: 'left' },
+  { part: 'spaceships', text: 'Spaceships', x: -66, y: 13, side: 'left' },
+  { part: 'eater', text: 'Eater', x: VIEW.x + 2, y: 13, side: 'left' },
 ];
 
-/** Which way things fly: up and down the loop, and along the tape. */
-const ARROWS = 'M30-72 48-90m-7 0h7v7 M-16-124-34-106m0-7v7h7 M-70 14h-18m5-5-5 5 5 5';
+/** Cells per step of an arrow. They are drawn like the icons, which are too coarse for cells. */
+const STEP = 2;
+
+/** The arrow from the icons with a longer tail. Its tip is at the left, `y` is its middle. */
+function arrowLeft(x: number, y: number, length: number): string {
+  let path = `M${String(x)} ${String(y - 1)}h${String(length)}v2h${String(-length)}z`;
+  for (let step = 1; step < 3; step++) {
+    const reach = 1 + step * STEP;
+    path += `M${String(x + step * STEP)} ${String(y - reach)}h2v${String(2 * reach)}h-2z`;
+  }
+  return path;
+}
+
+/** The same arrow on a diagonal, which the icons lack. `down` is to the lower left, else upper right. */
+function arrowDiagonal(x: number, y: number, down: boolean): string {
+  const [head, steps] = [4, 10];
+  const sign = down ? 1 : -1;
+  let path = '';
+  // Rows from the tip to the tail, around the middle of the arrow.
+  for (let step = 0; step < steps; step++) {
+    const along = (step - steps / 2) * STEP;
+    const row = (from: number, width: number): string =>
+      `M${String(x + sign * from)} ${String(y - sign * along)}h${String(sign * width)}v${String(-sign * STEP)}h${String(-sign * width)}z`;
+    if (step < head) path += row(-(steps / 2) * STEP, (head - step) * STEP);
+    path += step === 0 ? '' : row(along - 0.5, 3);
+  }
+  return path;
+}
+
+/** Which way things fly: down and up the loop, beside its lanes and level with its name, and along the tape. */
+const ARROWS: readonly { part: Part; path: string }[] = [
+  { part: 'loop', path: arrowDiagonal(-19, -111, true) + arrowDiagonal(18, -74, false) },
+  { part: 'spaceships', path: arrowLeft(-92, 13, 22) },
+];
 
 /** The one-row ticker behind the picture, and the field position its coordinates start from. */
 export function pictured(message = MESSAGE): {
@@ -98,7 +130,9 @@ export function drawDiagram(container: HTMLElement): void {
   svg.append(
     createSvg('rect', { class: 'part', 'data-part': 'copier', ...boxOf(COPIER) }),
     createSvg('rect', { class: 'part', 'data-part': 'launcher', ...boxOf(LAUNCHER) }),
-    createSvg('path', { class: 'arrows', d: ARROWS }),
+    ...ARROWS.map(({ part, path }) =>
+      createSvg('path', { class: 'arrow', 'data-part': part, d: path }),
+    ),
     ...PARTS.map((part) =>
       createSvg('path', { class: 'cells', 'data-part': part, d: cells[part] }),
     ),

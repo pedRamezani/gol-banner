@@ -73,8 +73,8 @@
       </section>
 
       <div class="toolbar" role="group" aria-label="Playback">
-        <div class="tools">
-          <button type="button" class="icon-button" id="play" data-icon="pause"></button>
+        <div class="tools transport">
+          <button type="button" class="icon-button strong" id="play" data-icon="pause"></button>
           <button
             type="button"
             class="icon-button"
@@ -104,7 +104,8 @@
             max="0"
             required
             aria-label="Go to generation"
-            title="Type a generation and press Enter"
+            title="Type a generation and press Enter, or scroll"
+            class="number"
           />
           <span id="jump-loop" aria-hidden="true"></span>
         </form>
@@ -139,7 +140,7 @@
       </div>
 
       <form class="desk" id="controls" autocomplete="off">
-        <section class="panel message">
+        <section class="group message">
           <h2><label for="text">Message</label></h2>
           <div class="field">
             <input
@@ -159,11 +160,9 @@
             </div>
           </div>
 
-          <div class="pair">
-            <div class="field" role="radiogroup" aria-labelledby="lettering-label">
-              <div class="field-head">
-                <span class="label" id="lettering-label">Lettering</span>
-              </div>
+          <div class="rows">
+            <div class="row" role="radiogroup" aria-labelledby="lettering-label">
+              <span class="label" id="lettering-label">Lettering</span>
               <div class="segments">
                 <label><input type="radio" name="lettering" value="tall" /><span>Tall</span></label>
                 <label><input type="radio" name="lettering" value="bold" /><span>Bold</span></label>
@@ -172,12 +171,33 @@
                 >
               </div>
             </div>
-            <div class="field">
-              <div class="field-head">
-                <label class="label" for="gap">Space between repeats</label>
-                <span class="slider-value" id="gap-value" aria-hidden="true"></span>
+            <div class="row">
+              <label class="label" for="gap">Space between repeats</label>
+              <div class="stepper">
+                <button
+                  type="button"
+                  id="gap-less"
+                  data-icon="minus"
+                  aria-label="Less space"
+                  title="Less space"
+                ></button>
+                <input
+                  type="number"
+                  id="gap"
+                  name="gap"
+                  inputmode="numeric"
+                  min="2"
+                  max="24"
+                  title="Columns between repeats, at least. Scroll to change."
+                />
+                <button
+                  type="button"
+                  id="gap-more"
+                  data-icon="plus"
+                  aria-label="More space"
+                  title="More space"
+                ></button>
               </div>
-              <input type="range" id="gap" name="gap" min="0" max="1" />
             </div>
           </div>
 
@@ -189,7 +209,6 @@
                   type="button"
                   class="info"
                   data-info="board-help"
-                  data-icon="info"
                   aria-label="About drawing"
                 ></button>
               </div>
@@ -265,7 +284,7 @@
               </div>
               <button
                 type="button"
-                class="button small"
+                class="button quiet"
                 id="examples"
                 data-icon="artwork"
                 popovertarget="examples-panel"
@@ -293,13 +312,16 @@
           </div>
         </section>
 
-        <section class="panel look" aria-labelledby="look-title">
+        <section class="group look" aria-labelledby="look-title">
           <h2 id="look-title">Look</h2>
-          <div class="field">
+          <div class="row">
+            <span class="label">Colours <span class="value" id="preset-name"></span></span>
             <div class="presets" id="presets" role="group" aria-label="Colour presets"></div>
+          </div>
+          <div class="row">
+            <span class="label">Your own</span>
             <div class="colors">
               <div class="color" id="cells"></div>
-              <div class="color" id="paper"></div>
               <button
                 type="button"
                 class="icon-button"
@@ -308,17 +330,16 @@
                 aria-label="Swap colours"
                 title="Swap colours"
               ></button>
+              <div class="color" id="paper"></div>
             </div>
           </div>
-
-          <div class="field" role="radiogroup" aria-labelledby="crop-label">
+          <div class="row" role="radiogroup" aria-labelledby="crop-label">
             <div class="field-head">
               <span class="label" id="crop-label">Show</span>
               <button
                 type="button"
                 class="info"
                 data-info="crop-help"
-                data-icon="info"
                 aria-label="About what to show"
               ></button>
             </div>
@@ -326,23 +347,30 @@
               The machine on the right sends your message along the tape.
             </p>
             <div class="segments">
+              <label><input type="radio" name="crop" value="tape" /><span>Tape only</span></label>
               <label
-                ><input type="radio" name="crop" value="trimmed" /><span
-                  >Part of machine</span
-                ></label
+                ><input type="radio" name="crop" value="trimmed" /><span>Part machine</span></label
               >
               <label
                 ><input type="radio" name="crop" value="machine" /><span>Whole machine</span></label
               >
-              <label><input type="radio" name="crop" value="tape" /><span>Tape only</span></label>
             </div>
           </div>
-          <div class="field">
-            <div class="field-head">
-              <label class="label" for="tape">Tape length</label>
-              <span class="slider-value" id="tape-value" aria-hidden="true"></span>
+          <div class="row">
+            <label class="label" for="tape">Tape length</label>
+            <div class="slider">
+              <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
+              <input
+                type="number"
+                id="tape-number"
+                class="number"
+                inputmode="numeric"
+                min="30"
+                max="160"
+                aria-label="Tape length in columns"
+                title="Columns. Scroll to change."
+              />
             </div>
-            <input type="range" id="tape" name="tape" min="30" max="160" step="5" />
           </div>
           <details class="more" id="more">
             <summary>
@@ -350,14 +378,13 @@
               <span class="badge" id="more-changed" hidden></span>
             </summary>
             <div class="more-fields">
-              <div class="field" role="radiogroup" aria-labelledby="zoom-label">
+              <div class="row" role="radiogroup" aria-labelledby="zoom-label">
                 <div class="field-head">
                   <span class="label" id="zoom-label">Cells per dot</span>
                   <button
                     type="button"
                     class="info"
                     data-info="zoom-help"
-                    data-icon="info"
                     aria-label="About cells per dot"
                   ></button>
                 </div>
@@ -366,34 +393,34 @@
                   more detail and make a larger picture. Golly’s own banner has 8.
                 </p>
                 <div class="segments">
-                  <label><input type="radio" name="zoom" value="8" /><span>8, simple</span></label>
+                  <label><input type="radio" name="zoom" value="8" /><span>8</span></label>
                   <label><input type="radio" name="zoom" value="4" /><span>4</span></label>
-                  <label><input type="radio" name="zoom" value="2" /><span>2, fine</span></label>
+                  <label><input type="radio" name="zoom" value="2" /><span>2</span></label>
                 </div>
               </div>
-              <div class="field-head">
-                <label class="check"
-                  ><input type="checkbox" id="galaxies" /><span>Galaxies at the end</span></label
-                >
-                <button
-                  type="button"
-                  class="info"
-                  data-info="galaxies-help"
-                  data-icon="info"
-                  aria-label="About galaxies"
-                ></button>
+              <div class="row">
+                <div class="field-head">
+                  <label class="label" for="galaxies">Galaxies at the end</label>
+                  <button
+                    type="button"
+                    class="info"
+                    data-info="galaxies-help"
+                    aria-label="About galaxies"
+                  ></button>
+                </div>
                 <p class="pop bubble" id="galaxies-help" popover="manual">
                   Spinning patterns that decorate the left end of the tape.
                 </p>
+                <input type="checkbox" class="switch" id="galaxies" />
               </div>
             </div>
           </details>
         </section>
 
-        <section class="panel motion" aria-labelledby="motion-title">
+        <section class="group motion" aria-labelledby="motion-title">
           <h2 id="motion-title">Motion</h2>
-          <div class="field" role="radiogroup" aria-labelledby="speed-label">
-            <div class="field-head"><span class="label" id="speed-label">Speed</span></div>
+          <div class="row" role="radiogroup" aria-labelledby="speed-label">
+            <span class="label" id="speed-label">Speed</span>
             <div class="segments">
               <label><input type="radio" name="speed" value="slow" /><span>Slow</span></label>
               <label><input type="radio" name="speed" value="normal" /><span>Normal</span></label>
@@ -417,8 +444,8 @@
           Tap the banner to see its cells. Tap the magnifier to close it.
         </p>
         <label class="check"
-          ><input type="checkbox" id="loupe-pin" /><span>Pin magnifier</span></label
-        >
+          ><span>Pin magnifier</span><input type="checkbox" class="switch" id="loupe-pin"
+        /></label>
         <div class="segments" role="radiogroup" aria-label="Magnifier zoom">
           <label><input type="radio" name="loupe-level" value="wide" /><span>Wide</span></label>
           <label><input type="radio" name="loupe-level" value="medium" /><span>Medium</span></label>
@@ -443,25 +470,36 @@
           <label><input type="radio" name="format" value="png" /><span>PNG</span></label>
           <label><input type="radio" name="format" value="rle" /><span>RLE</span></label>
         </div>
-        <div class="field" id="scale-field" role="radiogroup" aria-labelledby="scale-label">
-          <div class="field-head"><span class="label" id="scale-label">Size</span></div>
-          <div class="segments sizes">
-            <label
-              ><input type="radio" name="scale" value="1" /><span
-                >Small <small id="scale-1"></small></span
-            ></label>
-            <label
-              ><input type="radio" name="scale" value="2" /><span
-                >Medium <small id="scale-2"></small></span
-            ></label>
-            <label
-              ><input type="radio" name="scale" value="3" /><span
-                >Large <small id="scale-3"></small></span
-            ></label>
+        <div class="export-body">
+          <div class="field" id="scale-field" role="radiogroup" aria-label="Size">
+            <div class="segments sizes">
+              <label
+                ><input type="radio" name="scale" value="1" /><span
+                  >Small <small id="scale-1"></small></span
+              ></label>
+              <label
+                ><input type="radio" name="scale" value="2" /><span
+                  >Medium <small id="scale-2"></small></span
+              ></label>
+              <label
+                ><input type="radio" name="scale" value="3" /><span
+                  >Large <small id="scale-3"></small></span
+              ></label>
+            </div>
           </div>
+          <p class="help" id="rle-note">
+            The whole machine as a pattern file. It runs in Golly and other Life programs.
+          </p>
         </div>
-        <p id="export-size" class="result"></p>
+        <div class="export-notes">
+          <p id="export-size" class="result"></p>
+          <p class="warning" id="export-warning"></p>
+          <p class="help" id="export-status" role="status"></p>
+        </div>
         <div class="export-actions">
+          <button type="button" class="button" id="copy-rle" data-icon="copy" disabled hidden>
+            Copy RLE
+          </button>
           <button
             type="button"
             class="button primary"
@@ -472,12 +510,7 @@
           >
             Download GIF
           </button>
-          <button type="button" class="button" id="copy-rle" data-icon="copy" disabled hidden>
-            Copy RLE
-          </button>
         </div>
-        <p class="help" id="export-status" role="status"></p>
-        <p class="warning" id="export-warning" hidden></p>
       </div>
 
       <div

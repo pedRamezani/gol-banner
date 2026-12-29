@@ -8,10 +8,15 @@ body {
   overflow-x: clip;
 }
 html {
+  /* The pages differ in height, and the header must not move when only one of them scrolls. */
+  scrollbar-gutter: stable;
   scrollbar-color: var(--color-muted) var(--color-page);
   scroll-padding-top: calc(var(--stage-compact) + var(--space-lg));
 }
 body {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
   margin: 0;
   background: var(--color-page);
   color: var(--color-text);
@@ -20,6 +25,9 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   caret-color: var(--color-accent);
+}
+body > * {
+  inline-size: 100%;
 }
 ::selection {
   background: color-mix(in oklab, var(--color-accent) 22%, transparent);

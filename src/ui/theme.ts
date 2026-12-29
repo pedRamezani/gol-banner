@@ -1,4 +1,4 @@
-import { byId, radios } from './dom';
+import { byId } from './dom';
 import { setIconLabel, type IconName } from './icons';
 
 declare global {
@@ -9,7 +9,9 @@ declare global {
 }
 
 const KEY = 'theme';
-const CHOICES: Readonly<Record<string, readonly [IconName, string]>> = {
+const CHOICES = ['system', 'light', 'dark'] as const;
+type Choice = (typeof CHOICES)[number];
+const LOOKS: Readonly<Record<Choice, readonly [IconName, string]>> = {
   system: ['monitor', 'Theme: same as system'],
   light: ['sun', 'Theme: light'],
   dark: ['moon', 'Theme: dark'],
@@ -21,30 +23,27 @@ export const THEME_EVENT = 'themechange';
 /** The choice for this page view, for when the browser does not let pages store anything. */
 let choice = stored();
 
-/** Wire the switch in the header. The choice stays in this browser and out of the links. */
+/** Wire the button in the header, which goes from one choice to the next. The choice stays in this browser and out of the links. */
 export function setUpTheme(): void {
   const button = byId('theme', HTMLButtonElement);
   const sync = (): void => {
     window.applyTheme();
     // Without storage, `applyTheme` only knows the system.
     if (choice !== 'system') document.documentElement.dataset.theme = choice;
-    const [icon, label] = CHOICES[choice] ?? ['monitor', 'Theme'];
+    const [icon, label] = LOOKS[choice];
     setIconLabel(button, icon, label);
-    for (const radio of radios('theme')) radio.checked = radio.value === choice;
     document.dispatchEvent(new Event(THEME_EVENT));
   };
-  for (const radio of radios('theme')) {
-    radio.addEventListener('change', () => {
-      choice = radio.value;
-      try {
-        if (choice === 'system') localStorage.removeItem(KEY);
-        else localStorage.setItem(KEY, choice);
-      } catch {
-        // The choice then only holds for this page view.
-      }
-      sync();
-    });
-  }
+  button.addEventListener('click', () => {
+    choice = CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length] ?? 'system';
+    try {
+      if (choice === 'system') localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, choice);
+    } catch {
+      // The choice then only holds for this page view.
+    }
+    sync();
+  });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
   // Another tab, or a page that the browser kept while the choice changed on the next one.
   const reread = (): void => {
@@ -58,7 +57,7 @@ export function setUpTheme(): void {
   sync();
 }
 
-function stored(): string {
+function stored(): Choice {
   try {
     const value = localStorage.getItem(KEY);
     return value === 'light' || value === 'dark' ? value : 'system';

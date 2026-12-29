@@ -19,7 +19,7 @@ it.
   generations.
 - Moving the two ends of the loop 23 cells apart makes room for exactly 4 more columns, so loops
   come in lengths of 21, 25, 29 and so on. `src/ticker/plan.ts` picks one that fits and that has a
-  frame step close to every speed; the frame delay evens out the rest. The spacing slider only stops
+  frame step close to every speed; the frame delay evens out the rest. The spacing control only stops
   where the loop changes.
 - The tape starts full, so frame 0 is already in the loop and the GIF closes without a jump. The
   tests check that every cell is back in place after one turn. The galaxies at the end are the one
@@ -83,7 +83,7 @@ address of the site, as chat apps ignore relative ones. Set it for the build ste
 
 ## Credits
 
-The typefaces are Golos Text and Pixelify Sans (both OFL), bundled from Fontsource. Icons are
+The typeface is Recursive (OFL), bundled from Fontsource. Icons are
 [Pixelarticons](https://pixelarticons.com/) (MIT), bundled through Iconify at build time.
 
 The machine parts in `src/ticker/machine.ts` and the artwork in `src/ticker/golly.ts` are derived

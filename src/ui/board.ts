@@ -163,7 +163,9 @@ export class Board {
   #draw(): void {
     const { columns, rows } = this.#bitmap;
     if (this.#placing === null) {
-      this.#cell = Math.max(MIN_CELL, this.#scroller.clientWidth / columns);
+      const { paddingLeft } = getComputedStyle(this.#scroller);
+      const room = this.#scroller.clientWidth - 2 * Number.parseFloat(paddingLeft);
+      this.#cell = Math.max(MIN_CELL, room / columns);
     }
     const cell = this.#cell;
     const ratio = devicePixelRatio;

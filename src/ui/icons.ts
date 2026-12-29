@@ -4,7 +4,6 @@ import right from '~icons/pixelarticons/arrow-right';
 import up from '~icons/pixelarticons/arrow-up';
 import arrows from '~icons/pixelarticons/arrows-horizontal';
 import check from '~icons/pixelarticons/check';
-import chevron from '~icons/pixelarticons/chevron-down';
 import back from '~icons/pixelarticons/chevron-left';
 import forward from '~icons/pixelarticons/chevron-right';
 import close from '~icons/pixelarticons/close';
@@ -17,7 +16,8 @@ import external from '~icons/pixelarticons/external-link';
 import grid from '~icons/pixelarticons/grid-3x3';
 import image from '~icons/pixelarticons/image';
 import artwork from '~icons/pixelarticons/image-new';
-import info from '~icons/pixelarticons/info-box';
+import minus from '~icons/pixelarticons/minus';
+import plus from '~icons/pixelarticons/plus';
 import help from '~icons/pixelarticons/keyboard';
 import monitor from '~icons/pixelarticons/monitor';
 import moon from '~icons/pixelarticons/moon';
@@ -40,7 +40,6 @@ const ICONS = {
   artwork,
   back,
   check,
-  chevron,
   close,
   code,
   collapse,
@@ -53,13 +52,14 @@ const ICONS = {
   grid,
   help,
   image,
-  info,
   left,
+  minus,
   monitor,
   moon,
   movie,
   pause,
   play,
+  plus,
   redo,
   reload,
   right,
