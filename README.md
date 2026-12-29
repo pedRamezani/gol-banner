@@ -72,13 +72,14 @@ executable and skip the install.
 Every push and pull request runs formatting, lint, type check, unit tests and browser tests, then
 builds the site and keeps it as the `site` artifact.
 
-Deployment to GitHub Pages is ready but off. To turn it on, choose **GitHub Actions** as the source
-under Settings, Pages, then add the repository variable `DEPLOY_PAGES` with the value `true`. Pages
-needs a public repository or a paid GitHub plan, and the published site is public either way unless
-you are on Enterprise.
+Once all of them pass on `main`, the site is published to GitHub Pages at
+<https://gol.pedramramezani.de/>. The source under Settings, Pages is **GitHub Actions**, and the
+custom domain is set there too. To pause publishing, remove the repository variable `DEPLOY_PAGES`
+or give it another value than `true`.
 
 Links to the site only get a preview picture (`public/preview.png`) if the build knows the full
-address of the site, as chat apps ignore relative ones. Set it for the build step:
+address of the site, as chat apps ignore relative ones. The build step in CI sets it as `SITE_URL`.
+Change it there if the site moves, or set it for a build of your own:
 `SITE_URL=https://example.com/banner/ npm run build`.
 
 ## Credits

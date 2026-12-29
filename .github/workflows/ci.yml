@@ -60,6 +60,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Shared links need the full address of their preview picture.
+          SITE_URL: https://gol.pedramramezani.de/
       - uses: actions/upload-artifact@v4
         with:
           name: site
@@ -69,7 +72,7 @@ jobs:
         with:
           path: dist
 
-  # Off until the repository variable DEPLOY_PAGES is "true"; see the README.
+  # Only while the repository variable DEPLOY_PAGES is "true"; see the README.
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_PAGES == 'true'
