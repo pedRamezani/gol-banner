@@ -2,6 +2,7 @@
   "name": "gol-banner",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "Turn text into a working Game of Life ticker machine, and export it as GIF, video, PNG or RLE.",
   "type": "module",
   "engines": {

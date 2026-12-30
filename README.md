@@ -1,10 +1,39 @@
 # GoL Banner
 
-Type a message and get a working Game of Life machine that prints it, like the ticker on the
-[Golly homepage](https://golly.sourceforge.io/). Export it as a GIF, a video, a PNG, or an RLE
-pattern that runs in Golly.
+[![The words “GoL Banner” on a tape of spaceships, printed by the machine at their right](docs/images/title.gif)](https://gol.pedramramezani.de/#text=GoL+Banner&tape=70&cells=4dff88&paper=07130c)
 
-Nothing is faked: the banner is a real Life pattern, simulated in the browser.
+[![CI](https://github.com/pedRamezani/gol-banner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pedRamezani/gol-banner/actions/workflows/ci.yml)
+![TypeScript, strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Node 20.19 or newer](https://img.shields.io/badge/Node-%E2%89%A5%2020.19-5fa04e)
+[![Licence: AGPL 3.0 or later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-0b7148)](LICENSE)
+
+Type a message and get a working Game of Life machine that prints it, like the ticker on the
+[Golly homepage](https://golly.sourceforge.io/). **Try it at
+[gol.pedramramezani.de](https://gol.pedramramezani.de/).**
+
+Nothing is faked: the banner is a real Life pattern, simulated in the browser. Export it as a GIF, a
+video, a PNG, or an RLE pattern that runs in Golly.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
+  <img src="docs/images/editor-light.png" alt="The editor: the running banner at the top, playback controls under it, then the message, a board to draw on, and the settings for colours and motion">
+</picture>
+
+**Look inside.** The magnifier shows the gliders that carry your message round the machine.
+
+![A round magnifier over the machine, with five gliders in it](docs/images/magnifier.png)
+
+**Draw your own.** Every stone on the board becomes a spaceship on the tape.
+
+![The pixel board with three space invaders made of stones](docs/images/board.png)
+
+**Pick your colours**, from six presets or any two of your own.
+
+![The same banner in pale blue on dark blue](docs/images/blueprint.png)
+
+**On a phone**, everything is within reach of the thumb.
+
+<img src="docs/images/phone.png" width="300" alt="The editor on a phone: banner, message, playback, tabs for the settings, and a bar with Share and Export at the bottom">
 
 ## How it works
 
@@ -67,6 +96,10 @@ npx playwright install chromium && npm run test:e2e
 To run the browser tests in a Chromium browser you already have, set `BROWSER_PATH` to its
 executable and skip the install.
 
+What the code alone does not tell, such as why the machine is the way it is, is in
+[AGENTS.md](AGENTS.md) and the pages it links to. It is written for coding agents, and just as useful
+for people.
+
 ## CI and deployment
 
 Every push and pull request runs formatting, lint, type check, unit tests and browser tests, then
@@ -89,5 +122,10 @@ The typeface is Recursive (OFL), bundled from Fontsource. Icons are
 
 The machine parts in `src/ticker/machine.ts` and the artwork in `src/ticker/golly.ts` are derived
 from `golly-ticker.rle`, which ships with Golly: GollyTicker-Take4 by Brice Due (2005), modified by
-Dave Greene (2006), with memory loops from Alan Hensel's Decimal Counter (1994). Golly is licensed
-under the GPL; check what that means for these two files before publishing the code.
+Dave Greene (2006), with memory loops from Alan Hensel's Decimal Counter (1994).
+
+## Licence
+
+GoL Banner is free software under the [GNU Affero General Public License](LICENSE), version 3 or
+later. Golly is under the GNU General Public License, version 2 or later, which allows this
+combination. The two files derived from it stay under Golly's terms.
