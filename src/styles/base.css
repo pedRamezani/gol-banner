@@ -12,6 +12,7 @@ html {
   scrollbar-gutter: stable;
   scrollbar-color: var(--color-muted) var(--color-page);
   scroll-padding-top: calc(var(--stage-compact) + var(--space-lg));
+  scroll-padding-bottom: var(--actions, 0px);
 }
 body {
   display: flex;

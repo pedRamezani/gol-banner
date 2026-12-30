@@ -18,6 +18,7 @@
   --color-panel: #ffffff;
   --color-sunken: #edf1ee;
   --color-raised: #d9e0dc;
+  --color-pressed: #c8d1cc;
   --color-line: #dfe5e1;
   /* Only under fields and where a line has to be seen: a contrast of 3:1. */
   --color-border: #74817a;
@@ -75,6 +76,7 @@
   --radius-round: 999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;
+  --dur-sheet: 220ms;
 }
 /* Set before the first paint by the script in `site-shell.ts`, from the switch or the system. */
 :root[data-theme='dark'] {
@@ -84,6 +86,7 @@
   --color-panel: #141a17;
   --color-sunken: #19201c;
   --color-raised: #2c3631;
+  --color-pressed: #3a4640;
   --color-line: #232c27;
   --color-border: #6b7a72;
   --color-text: #ecf2ee;
@@ -113,9 +116,10 @@
     --control: 44px;
     --loupe: 160px;
     --header: 56px;
-    --stage: 220px;
-    /* The small banner, and a row of buttons under it. */
-    --stage-compact: 148px;
+    --stage: 200px;
+    --stage-compact: 112px;
+    /* The bar at the bottom, and room for it at the end of the page. */
+    --actions: 61px;
   }
 }
 /* Too short to give any of it away, such as a page zoomed in very far. */

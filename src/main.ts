@@ -40,6 +40,7 @@ import { carrySettings, setUpShell } from './ui/shell';
 import { Simulation, type Run } from './ui/simulation';
 import { Solo } from './ui/solo';
 import { Stage } from './ui/stage';
+import { Tabs } from './ui/tabs';
 import { toast } from './ui/toast';
 
 const GLIDER = bitmapFromRows(['.#.', '..#', '###']);
@@ -155,6 +156,7 @@ const paperPicker = new ColorPicker(
   pickBackground,
 );
 
+const tabs = new Tabs();
 const stage = new Stage(settings);
 const solo = new Solo(isBannerView(location.hash), togglePlay);
 const player = new Player(!matchMedia('(prefers-reduced-motion: reduce)').matches, showPosition);
@@ -600,6 +602,7 @@ document.addEventListener('keydown', (event) => {
 reset.addEventListener('click', () => {
   printLettering();
   // This button is gone now, and Undo takes it back.
+  tabs.open('message');
   undo.focus();
 });
 play.addEventListener('click', togglePlay);
