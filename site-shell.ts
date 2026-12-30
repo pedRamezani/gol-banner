@@ -80,7 +80,9 @@ function header(file: string, actions: string): string {
         </ul>
       </nav>
       <div class="bar-actions">
+        <div class="page-actions">
         ${actions}
+        </div>
         <button type="button" class="icon-button" id="theme" data-icon="monitor" aria-label="Theme" title="Theme"></button>
       </div>
     </header>`;

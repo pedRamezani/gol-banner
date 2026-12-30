@@ -72,25 +72,27 @@
         >
       </section>
 
-      <div class="toolbar" role="group" aria-label="Playback">
+      <div class="toolbar" id="toolbar" role="group" aria-label="Playback">
         <div class="tools transport">
           <button type="button" class="icon-button strong" id="play" data-icon="pause"></button>
-          <button
-            type="button"
-            class="icon-button"
-            id="step-back"
-            data-icon="back"
-            aria-label="Back 1 generation"
-            title="Back 1 generation"
-          ></button>
-          <button
-            type="button"
-            class="icon-button"
-            id="step-forward"
-            data-icon="forward"
-            aria-label="Forward 1 generation"
-            title="Forward 1 generation"
-          ></button>
+          <div class="steps" id="steps">
+            <button
+              type="button"
+              class="icon-button"
+              id="step-back"
+              data-icon="back"
+              aria-label="Back 1 generation"
+              title="Back 1 generation"
+            ></button>
+            <button
+              type="button"
+              class="icon-button"
+              id="step-forward"
+              data-icon="forward"
+              aria-label="Forward 1 generation"
+              title="Forward 1 generation"
+            ></button>
+          </div>
         </div>
         <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position in the loop" />
         <form class="jump" id="jump" autocomplete="off">
@@ -160,159 +162,199 @@
             </div>
           </div>
 
-          <div class="rows">
-            <div class="row" role="radiogroup" aria-labelledby="lettering-label">
-              <span class="label" id="lettering-label">Lettering</span>
-              <div class="segments">
-                <label><input type="radio" name="lettering" value="tall" /><span>Tall</span></label>
-                <label><input type="radio" name="lettering" value="bold" /><span>Bold</span></label>
-                <label
-                  ><input type="radio" name="lettering" value="light" /><span>Light</span></label
-                >
-              </div>
-            </div>
-            <div class="row">
-              <label class="label" for="gap">Space between repeats</label>
-              <div class="stepper">
-                <button
-                  type="button"
-                  id="gap-less"
-                  data-icon="minus"
-                  aria-label="Less space"
-                  title="Less space"
-                ></button>
-                <input
-                  type="number"
-                  id="gap"
-                  name="gap"
-                  inputmode="numeric"
-                  min="2"
-                  max="24"
-                  title="Columns between repeats, at least. Scroll to change."
-                />
-                <button
-                  type="button"
-                  id="gap-more"
-                  data-icon="plus"
-                  aria-label="More space"
-                  title="More space"
-                ></button>
-              </div>
-            </div>
+          <div class="tabs" id="tabs" role="tablist" aria-label="Settings">
+            <button
+              type="button"
+              class="tab"
+              role="tab"
+              id="tab-message"
+              aria-controls="message-settings"
+            >
+              Message
+            </button>
+            <button
+              type="button"
+              class="tab"
+              role="tab"
+              id="tab-look"
+              aria-controls="look-settings"
+            >
+              Look
+            </button>
+            <button
+              type="button"
+              class="tab"
+              role="tab"
+              id="tab-motion"
+              aria-controls="motion-settings"
+            >
+              Motion
+            </button>
           </div>
+          <div class="message-settings" id="message-settings">
+            <div class="rows">
+              <div class="row" role="radiogroup" aria-labelledby="lettering-label">
+                <span class="label" id="lettering-label">Lettering</span>
+                <div class="segments">
+                  <label
+                    ><input type="radio" name="lettering" value="tall" /><span>Tall</span></label
+                  >
+                  <label
+                    ><input type="radio" name="lettering" value="bold" /><span>Bold</span></label
+                  >
+                  <label
+                    ><input type="radio" name="lettering" value="light" /><span>Light</span></label
+                  >
+                </div>
+              </div>
+              <div class="row">
+                <label class="label" for="gap">Space between repeats</label>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    id="gap-less"
+                    data-icon="minus"
+                    aria-label="Less space"
+                    title="Less space"
+                  ></button>
+                  <input
+                    type="number"
+                    id="gap"
+                    name="gap"
+                    inputmode="numeric"
+                    min="2"
+                    max="24"
+                    title="Columns between repeats, at least. Scroll to change."
+                  />
+                  <button
+                    type="button"
+                    id="gap-more"
+                    data-icon="plus"
+                    aria-label="More space"
+                    title="More space"
+                  ></button>
+                </div>
+              </div>
+            </div>
 
-          <div class="field draw">
-            <div class="board-head">
-              <div class="field-head">
-                <h3 id="board-title">Draw your own</h3>
+            <div class="field draw">
+              <div class="board-head">
+                <div class="field-head">
+                  <h3 id="board-title">Draw your own</h3>
+                  <button
+                    type="button"
+                    class="info"
+                    data-info="board-help"
+                    aria-label="About drawing"
+                  ></button>
+                </div>
+                <p class="pop bubble" id="board-help" popover="manual">
+                  <span class="for-mouse">Click or drag to place stones.</span>
+                  <span class="for-touch">Tap to place stones, swipe to scroll.</span> Every stone
+                  becomes one spaceship on the tape. The arrows move the drawing until a stone
+                  reaches the edge.
+                </p>
+                <div class="board-actions" role="toolbar" aria-label="Drawing">
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="undo"
+                    data-icon="undo"
+                    aria-label="Undo"
+                    title="Undo"
+                    aria-keyshortcuts="Meta+Z Control+Z"
+                    disabled
+                  ></button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="redo"
+                    data-icon="redo"
+                    aria-label="Redo"
+                    title="Redo"
+                    aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y"
+                    disabled
+                  ></button>
+                  <span class="divider"></span>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="move-left"
+                    data-icon="left"
+                    aria-label="Move left"
+                    title="Move left"
+                  ></button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="move-up"
+                    data-icon="up"
+                    aria-label="Move up"
+                    title="Move up"
+                  ></button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="move-down"
+                    data-icon="down"
+                    aria-label="Move down"
+                    title="Move down"
+                  ></button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="move-right"
+                    data-icon="right"
+                    aria-label="Move right"
+                    title="Move right"
+                  ></button>
+                  <span class="divider"></span>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    id="clear"
+                    data-icon="trash"
+                    aria-label="Clear"
+                    title="Clear"
+                  ></button>
+                </div>
                 <button
                   type="button"
-                  class="info"
-                  data-info="board-help"
-                  aria-label="About drawing"
-                ></button>
+                  class="button quiet"
+                  id="examples"
+                  data-icon="artwork"
+                  popovertarget="examples-panel"
+                >
+                  Examples
+                </button>
+                <div
+                  class="pop examples-panel"
+                  id="examples-panel"
+                  popover
+                  role="dialog"
+                  aria-label="Examples"
+                ></div>
               </div>
-              <p class="pop bubble" id="board-help" popover="manual">
-                <span class="for-mouse">Click or drag to place stones.</span>
-                <span class="for-touch">Tap to place stones, swipe to scroll.</span> Every stone
-                becomes one spaceship on the tape. The arrows move the drawing until a stone reaches
-                the edge.
-              </p>
-              <div class="board-actions" role="toolbar" aria-label="Drawing">
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="undo"
-                  data-icon="undo"
-                  aria-label="Undo"
-                  title="Undo"
-                  aria-keyshortcuts="Meta+Z Control+Z"
-                  disabled
-                ></button>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="redo"
-                  data-icon="redo"
-                  aria-label="Redo"
-                  title="Redo"
-                  aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y"
-                  disabled
-                ></button>
-                <span class="divider"></span>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="move-left"
-                  data-icon="left"
-                  aria-label="Move left"
-                  title="Move left"
-                ></button>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="move-up"
-                  data-icon="up"
-                  aria-label="Move up"
-                  title="Move up"
-                ></button>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="move-down"
-                  data-icon="down"
-                  aria-label="Move down"
-                  title="Move down"
-                ></button>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="move-right"
-                  data-icon="right"
-                  aria-label="Move right"
-                  title="Move right"
-                ></button>
-                <span class="divider"></span>
-                <button
-                  type="button"
-                  class="icon-button"
-                  id="clear"
-                  data-icon="trash"
-                  aria-label="Clear"
-                  title="Clear"
-                ></button>
+              <div class="board-scroller" id="board-scroller">
+                <canvas
+                  id="board"
+                  tabindex="0"
+                  role="application"
+                  aria-labelledby="board-title"
+                  aria-describedby="board-help"
+                ></canvas>
               </div>
-              <button
-                type="button"
-                class="button quiet"
-                id="examples"
-                data-icon="artwork"
-                popovertarget="examples-panel"
-              >
-                Examples
-              </button>
-              <div
-                class="pop examples-panel"
-                id="examples-panel"
-                popover
-                role="dialog"
-                aria-label="Examples"
-              ></div>
+              <p class="visually-hidden" id="board-status" role="status"></p>
             </div>
-            <div class="board-scroller" id="board-scroller">
-              <canvas
-                id="board"
-                tabindex="0"
-                role="application"
-                aria-labelledby="board-title"
-                aria-describedby="board-help"
-              ></canvas>
-            </div>
-            <p class="visually-hidden" id="board-status" role="status"></p>
           </div>
         </section>
 
-        <section class="group look" aria-labelledby="look-title">
+        <section
+          class="group look"
+          id="look-settings"
+          aria-labelledby="look-title"
+          data-title="look-title"
+        >
           <h2 id="look-title">Look</h2>
           <div class="row">
             <span class="label">Colours <span class="value" id="preset-name"></span></span>
@@ -417,7 +459,12 @@
           </details>
         </section>
 
-        <section class="group motion" aria-labelledby="motion-title">
+        <section
+          class="group motion"
+          id="motion-settings"
+          aria-labelledby="motion-title"
+          data-title="motion-title"
+        >
           <h2 id="motion-title">Motion</h2>
           <div class="row" role="radiogroup" aria-labelledby="speed-label">
             <span class="label" id="speed-label">Speed</span>
@@ -427,8 +474,30 @@
               <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
             </div>
           </div>
+          <div class="row position" id="phone-position"></div>
         </section>
       </form>
+      <script>
+        // On a phone the playback controls follow the message, and picking a generation is a
+        // setting. They move in the page itself, so that the keyboard and screen readers find the
+        // same order as the eye, and before the first paint, so that nothing jumps.
+        (() => {
+          const get = (id) => document.getElementById(id);
+          const phone = matchMedia('(max-width: 40rem)');
+          const place = () => {
+            if (phone.matches) {
+              get('tabs').before(get('toolbar'));
+              get('phone-position').append(get('jump'), get('steps'));
+            } else {
+              get('stage').after(get('toolbar'));
+              get('seek').after(get('jump'));
+              get('play').after(get('steps'));
+            }
+          };
+          place();
+          phone.addEventListener('change', place);
+        })();
+      </script>
 
       <div
         class="pop magnifier-panel"

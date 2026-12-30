@@ -31,6 +31,12 @@ async function loadExample(page: Page, name: string): Promise<void> {
   await expect(page.locator('#examples-panel')).toBeHidden();
 }
 
+/** A phone shows one group of settings at a time. Wider windows show them all, without tabs. */
+async function openTab(page: Page, name: 'Message' | 'Look' | 'Motion'): Promise<void> {
+  const tab = page.getByRole('tab', { name });
+  if (await tab.isVisible()) await tab.click();
+}
+
 async function contents(download: Download): Promise<Buffer> {
   return readFile(await download.path());
 }
@@ -68,7 +74,7 @@ test('prints a message and saves it as GIF, PNG and RLE', async ({ page }) => {
   });
   await page.goto('/');
   await ready(page);
-  await page.getByLabel('Message', { exact: true }).fill('Hi Bob');
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Hi Bob');
   await expect(page.locator('#download')).toBeDisabled();
   await ready(page);
 
@@ -132,6 +138,7 @@ test('leaves the background out and says what the files look like', async ({ pag
   await expect(size).toContainText(pixels);
   await page.keyboard.press('Escape');
 
+  await openTab(page, 'Look');
   await page.getByRole('button', { name: 'Background', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Background colour' });
   const none = panel.getByRole('button', { name: 'None' });
@@ -188,7 +195,7 @@ test('edits pixels, undoes the edit, and shares it by link', async ({ page, cont
 test('takes undo and redo by keyboard, but leaves typing to the browser', async ({ page }) => {
   await page.goto('/');
   await ready(page);
-  const message = page.getByLabel('Message', { exact: true });
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
   const undo = page.getByRole('button', { name: 'Undo' });
   const redo = page.getByRole('button', { name: 'Redo' });
   await message.fill('Hello Life!');
@@ -279,7 +286,7 @@ test('gives the spacing back after Golly’s banner, unless it was changed', asy
   expect(await slider.getAttribute('aria-valuetext')).toBe(label);
   await undo.click();
   await expect.poll(columns).toBe(4);
-  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Hi');
   await expect.poll(columns).toBe(10);
 
   await golly();
@@ -305,7 +312,7 @@ test('shows that the message is not in use while the board has its own pixels', 
 }) => {
   await page.goto('/');
   await ready(page);
-  const message = page.getByLabel('Message', { exact: true });
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
   const colour = (): Promise<string> => message.evaluate((el) => getComputedStyle(el).color);
   const inUse = await colour();
   const reset = page.getByRole('button', { name: 'Back to lettering' });
@@ -316,7 +323,7 @@ test('shows that the message is not in use while the board has its own pixels', 
   expect(await colour()).not.toBe(inUse);
   await page.getByRole('radio', { name: 'Bold' }).check();
   await expect(page).not.toHaveURL(/pixels=/);
-  expect(await colour()).toBe(inUse);
+  await expect.poll(colour).toBe(inUse);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page).toHaveURL(/pixels=/);
 });
@@ -351,7 +358,7 @@ test('keeps the board still during a stroke and fills every square on the way', 
   page,
 }) => {
   await page.goto('/');
-  await page.getByLabel('Message', { exact: true }).fill('Hi');
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Hi');
   await ready(page);
   const box = await boardBox(page);
   const cell = box.height / 10;
@@ -411,6 +418,7 @@ test('steps through single generations and saves the one on show', async ({ page
     await page.keyboard.press('Escape');
     return picture;
   };
+  await openTab(page, 'Motion');
   await page.getByLabel('Go to generation').fill('100');
   await page.keyboard.press('Enter');
   await expect(readout).toContainText('Generation 100 of');
@@ -436,6 +444,7 @@ test('names the generation on the timeline without announcing playback', async (
   const seek = page.locator('#seek');
   const readout = page.locator('#readout');
   await expect(readout).toHaveAttribute('aria-live', 'off');
+  await openTab(page, 'Motion');
   await page.locator('#jump-to').fill('100');
   await page.keyboard.press('Enter');
   await expect(seek).toHaveAttribute('aria-valuetext', 'Generation 100 of 966');
@@ -462,6 +471,7 @@ test('keeps a paused position when the speed or the lettering changes', async ({
     return { at, loop };
   };
   const choose = async (label: string): Promise<void> => {
+    await openTab(page, ['Slow', 'Normal', 'Fast'].includes(label) ? 'Motion' : 'Message');
     await page.getByRole('radio', { name: label, exact: true }).check();
     await expect(page.locator('#download')).toBeDisabled();
     await ready(page);
@@ -516,7 +526,7 @@ test('only offers spacings that change the loop', async ({ page }) => {
 test('copes with an empty message and the longest one', async ({ page }) => {
   await page.goto('/');
   await ready(page);
-  const message = page.getByLabel('Message', { exact: true });
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
   await message.fill('');
   await expect(page.locator('#text-help')).toContainText('Type something');
   await expect(page.locator('#export-status')).toContainText('Nothing to download');
@@ -539,7 +549,7 @@ test('copes with an empty message and the longest one', async ({ page }) => {
 test('says when a text was cut, next to its other problems', async ({ page }) => {
   await page.goto('/');
   await ready(page);
-  const message = page.getByLabel('Message', { exact: true });
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
   const note = page.locator('#text-help');
   await message.fill('The quick brown fox jumps over the lazy dog');
   await expect(message).toHaveValue('The quick brown fox jumps over t');
@@ -576,6 +586,7 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
   await ready(page);
   const trigger = page.getByRole('button', { name: 'Background', exact: true });
   const panel = page.getByRole('dialog', { name: 'Background colour' });
+  await openTab(page, 'Look');
   await trigger.click();
   await expect(panel).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Navy' }).click();
@@ -598,6 +609,7 @@ test('picks colours from swatches, the shade field and a hex value', async ({ pa
 test('marks a hex value that cannot be right while it is typed', async ({ page }) => {
   await page.goto('/');
   await ready(page);
+  await openTab(page, 'Look');
   await page.getByRole('button', { name: 'Cells', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Cells colour' });
   const hex = panel.getByLabel('Hex');
@@ -635,6 +647,7 @@ test('warns when the cells hardly show, also for a shared link', async ({ page }
   const warning = page.locator('#color-warning');
   await expect(warning).toContainText('same colour');
 
+  await openTab(page, 'Look');
   await page.getByRole('button', { name: 'Swap' }).click();
   await expect(warning).toContainText('same colour');
 
@@ -650,6 +663,7 @@ test('announces the colour warning once a drag settles, not at every step', asyn
   await page.clock.install();
   await page.goto('/#text=Hi');
   await ready(page);
+  await openTab(page, 'Look');
   await page.getByRole('button', { name: 'Cells', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Cells colour' });
   await expect(panel).toBeInViewport({ ratio: 1 });
@@ -805,6 +819,7 @@ test('starts with a readable tape on phones without changing links', async ({ pa
 test('shows slider values without moving the page', async ({ page }) => {
   await page.goto('/');
   await ready(page);
+  await openTab(page, 'Look');
   const height = (): Promise<number> => page.locator('#controls').evaluate((el) => el.scrollHeight);
   const before = await height();
   for (const [value, columns] of [
@@ -862,6 +877,10 @@ test('keeps the export panel and its buttons in place for every format', async (
     const format = page.getByRole('radio', { name, exact: true });
     if (!(await format.isVisible())) continue;
     await format.check();
+    // The sheet of a phone slides in.
+    await page
+      .locator('#export-panel')
+      .evaluate((panel) => Promise.all(panel.getAnimations().map(({ finished }) => finished)));
     places.add(
       await page.evaluate(() =>
         ['#export-panel', '#download']
@@ -896,6 +915,7 @@ test('keeps a smaller banner in view that never covers the focused control', asy
   const pageHeight = (): Promise<number> =>
     page.evaluate(() => document.documentElement.scrollHeight);
 
+  await openTab(page, 'Look');
   // Going backwards, controls come in from under the banner.
   await page.locator('#more').evaluate((el: HTMLDetailsElement) => {
     el.open = true;
@@ -909,6 +929,8 @@ test('keeps a smaller banner in view that never covers the focused control', asy
         document.activeElement?.closest('label') ?? document.activeElement
       )?.getBoundingClientRect().top,
     }));
+    // A phone has fewer stops, and the banner itself is no control under it.
+    if (focused.id === 'banner') break;
     const { bottom } = await measure();
     expect(focused.top, `stop ${String(i)}, ${focused.id}`).toBeGreaterThanOrEqual(bottom);
     await page.keyboard.press('Shift+Tab');
@@ -973,7 +995,7 @@ test('shows the banner alone from a link, and leads to the editor and back', asy
   expect(await visible()).toEqual(['stage-play', 'stage-full-screen', 'edit']);
 
   await page.getByRole('link', { name: 'Edit' }).click();
-  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Hi');
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('Hi');
   await expect(page.locator('#banner')).toBeFocused();
   await expect(page).toHaveURL(/#text=Hi$/);
   await page.getByRole('radio', { name: 'Bold' }).check();
@@ -1130,6 +1152,7 @@ test('keeps the header in place between the pages, and the footer at the lower e
 test('starts with a preset and changes both colours in one click', async ({ page }) => {
   await page.goto('/');
   await ready(page);
+  await openTab(page, 'Look');
   const preset = (name: string): Locator => page.getByRole('button', { name, exact: true });
   await expect(preset('Phosphor')).toHaveAttribute('aria-pressed', 'true');
   await preset('Blueprint').click();
@@ -1139,6 +1162,7 @@ test('starts with a preset and changes both colours in one click', async ({ page
 
   await page.goto('about:blank');
   await page.goto('/#text=Hi');
+  await openTab(page, 'Look');
   await expect(preset('Golly')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -1188,7 +1212,7 @@ test('fits the header, the toolbars and the message where they belong', async ({
   expect(overlaps).toEqual([]);
 });
 
-test('offers play, share and export beside the small banner', async ({ page }) => {
+test('offers play, share and export beside the small banner', async ({ page, isMobile }) => {
   await page.goto('/#text=Hi');
   await ready(page);
   const side = page.locator('#stage-side');
@@ -1204,7 +1228,8 @@ test('offers play, share and export beside the small banner', async ({ page }) =
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
   await side.getByRole('button', { name: 'Pause' }).click();
   await expect(side.getByRole('button', { name: 'Play' })).toBeVisible();
-  await side.getByRole('button', { name: 'Export' }).click();
+  // A phone has it in the bar at the bottom, wherever the page is.
+  await (isMobile ? page.locator('#export') : side.getByRole('button', { name: 'Export' })).click();
   const panel = page.locator('#export-panel');
   await expect(panel).toBeInViewport({ ratio: 1 });
   const [download] = await Promise.all([
@@ -1232,6 +1257,7 @@ test('offers play, share and export beside the small banner', async ({ page }) =
 
 test('explains settings on hover, by keyboard and by touch', async ({ page, isMobile }) => {
   await page.goto('/#text=Hi');
+  await openTab(page, 'Look');
   const info = page.getByRole('button', { name: 'About what to show' });
   const text = page.locator('#crop-help');
   await expect(info).toHaveAccessibleDescription(/machine on the right/);
@@ -1262,15 +1288,88 @@ test('lists the keys in a dialog', async ({ page, isMobile }) => {
 test('shows warnings without moving the settings', async ({ page }) => {
   await page.goto('/#text=Hi');
   await ready(page);
+  await openTab(page, 'Look');
   const top = (): Promise<number> =>
     page.locator('#tape').evaluate((el) => el.getBoundingClientRect().top + scrollY);
   const before = await top();
   await page.goto('/#text=Hi&cells=ffffff');
   await expect(page.locator('#color-warning')).toContainText('same colour');
   expect(await top()).toBe(before);
-  await page.getByLabel('Message', { exact: true }).fill('Üß漢 quick brown foxes jump over dogs');
+  await openTab(page, 'Message');
+  await page
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill('Üß漢 quick brown foxes jump over dogs');
   await expect(page.locator('#text-help')).toHaveClass(/warning/);
   expect(
     await page.locator('#gap').evaluate((el) => el.getBoundingClientRect().height),
   ).toBeGreaterThan(0);
+});
+
+test('shows the message and the export button on a phone at once', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The layout for phones');
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await ready(page);
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
+  await expect(message).toBeInViewport({ ratio: 1 });
+  // A keyboard takes about 300 of the 667 pixels, and the banner stays above it as well.
+  const bottom = (locator: Locator): Promise<number> =>
+    locator.evaluate((element) => element.getBoundingClientRect().bottom);
+  expect(await bottom(message)).toBeLessThan(667 - 300);
+  expect(await bottom(page.locator('#banner'))).toBeLessThan(await bottom(message));
+
+  const share = page.getByRole('button', { name: 'Export', exact: true });
+  await expect(share).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect(share).toBeInViewport({ ratio: 1 });
+  // The last line of the page ends above the bar.
+  const bar = await page.locator('.page-actions').boundingBox();
+  expect(await bottom(page.locator('.credits'))).toBeLessThanOrEqual(bar?.y ?? 0);
+});
+
+test('fits every group of settings into the narrowest phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The layout for phones');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await ready(page);
+  await page.locator('#more').evaluate((el: HTMLDetailsElement) => {
+    el.open = true;
+  });
+  for (const name of ['Message', 'Look', 'Motion'] as const) {
+    await openTab(page, name);
+    const outside = await page.locator('main *').evaluateAll((elements) =>
+      elements
+        .filter((el) => el.checkVisibility() && !el.closest('.board-scroller, .visually-hidden'))
+        .filter((el) => el.getBoundingClientRect().right > innerWidth)
+        .map((el) => el.outerHTML.slice(0, 80)),
+    );
+    expect(outside, name).toEqual([]);
+  }
+});
+
+test('switches the settings of a phone by keyboard, and has none hidden elsewhere', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  await ready(page);
+  const look = page.locator('#look-settings');
+  if (!isMobile) {
+    await expect(page.getByRole('tablist')).toBeHidden();
+    await expect(look).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Look' })).toBeVisible();
+  } else {
+    await expect(look).toBeHidden();
+    await page.getByRole('tab', { name: 'Message' }).press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Look' })).toBeFocused();
+    await expect(page.getByRole('tabpanel', { name: 'Look' })).toBeVisible();
+    await expect(page.locator('#message-settings .row').first()).toBeHidden();
+    // Turned on its side, a phone gets everything back where a wide window has it.
+    await page.setViewportSize({ width: 1000, height: 420 });
+    await expect(page.locator('#motion-settings')).toBeVisible();
+    await expect(page.locator('#toolbar #jump')).toBeVisible();
+    await expect(page.locator('#toolbar #step-back')).toBeVisible();
+  }
 });

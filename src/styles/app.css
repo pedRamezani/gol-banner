@@ -79,10 +79,13 @@
 .bar nav a[aria-current]::before {
   background: var(--color-accent);
 }
-.bar-actions {
+.bar-actions,
+.page-actions {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+}
+.bar-actions {
   margin-inline-start: auto;
 }
 .credits {
@@ -221,6 +224,7 @@
   color-scheme: light;
 }
 .banner-only body {
+  padding: 0;
   background: none;
 }
 .banner-only body > :not(main),
@@ -298,7 +302,8 @@
   margin-inline: auto;
   padding: var(--space-xs) var(--gutter);
 }
-.tools {
+.tools,
+.steps {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
@@ -313,7 +318,7 @@
   inline-size: 60px;
 }
 .transport .icon-button:active:not(:disabled) {
-  background: var(--color-raised);
+  background: var(--color-pressed);
 }
 #seek {
   flex: 1;
@@ -393,6 +398,30 @@
   flex-direction: column;
   gap: var(--space-sm);
   min-width: 0;
+}
+.message-settings {
+  display: contents;
+}
+/* Only a phone has them, see the end of this file. */
+.tabs {
+  display: none;
+}
+.tab {
+  flex: 1;
+  min-block-size: var(--control);
+  padding: 0 0 6px;
+  border: 0;
+  background: linear-gradient(var(--color-line) 0 0) 0 100% / 100% 2px no-repeat;
+  color: var(--color-muted);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+/* Underlined by a row of living cells, like a slider. */
+.tab[aria-selected='true'] {
+  background: repeating-linear-gradient(to right, var(--color-accent) 0 6px, transparent 6px 8px) 0
+    100% / 100% 6px no-repeat;
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
 }
 .group.message {
   position: relative;
@@ -560,7 +589,7 @@
   background: var(--color-accent);
 }
 .segments label:active {
-  background: var(--color-raised);
+  background: var(--color-pressed);
 }
 .segments label:has(:focus-visible) {
   outline: 2px solid var(--color-focus);
@@ -811,7 +840,6 @@ input[type='range']:not(.hue)::-moz-range-thumb {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out);
 }
 .button.primary {
   background: var(--color-accent);
@@ -836,7 +864,7 @@ input[type='range']:not(.hue)::-moz-range-thumb {
   background: var(--color-sunken);
 }
 .icon-button:active:not(:disabled) {
-  background: var(--color-raised);
+  background: var(--color-pressed);
 }
 .text-button {
   display: inline-flex;
@@ -888,7 +916,52 @@ input[type='range']:not(.hue)::-moz-range-thumb {
 .info[aria-expanded='true'] {
   color: var(--color-accent);
 }
+/* One set of states: hovered is one shade up, pressed or chosen another. */
+:is(
+  .button,
+  .icon-button,
+  .text-button,
+  .info,
+  .info::after,
+  .tab,
+  .segments label,
+  .segments span::before,
+  .stepper button,
+  .number,
+  .text-input,
+  .hex input,
+  .switch,
+  .preset,
+  .swatch,
+  .example,
+  .more summary,
+  .bar nav a
+) {
+  transition-property: background-color, background-position, border-color, box-shadow, color;
+  transition-duration: var(--dur-micro);
+  transition-timing-function: var(--ease-out);
+}
 @media (hover: hover) {
+  :is(.text-input, .hex input, .number):hover:not(:focus) {
+    background-color: var(--color-raised);
+  }
+  .switch:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--color-border);
+  }
+  .preset:hover {
+    box-shadow: inset 0 0 0 2px var(--color-border);
+  }
+  .info:hover,
+  .tab:hover,
+  .more summary:hover {
+    color: var(--color-accent);
+  }
+  input[type='range']:not(.hue):hover::-webkit-slider-thumb {
+    background: var(--color-accent);
+  }
+  input[type='range']:not(.hue):hover::-moz-range-thumb {
+    background: var(--color-accent);
+  }
   .swatch:hover {
     border-color: var(--color-text);
   }
@@ -920,8 +993,19 @@ input[type='range']:not(.hue)::-moz-range-thumb {
     color: var(--color-text);
   }
 }
-.button:not(.primary):active:not(:disabled) {
-  background: var(--color-raised);
+.button:not(.primary):active:not(:disabled),
+.stepper button:active:not(:disabled) {
+  background: var(--color-pressed);
+}
+.switch:active:not(:disabled),
+.preset:active {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+input[type='range']:not(.hue):active::-webkit-slider-thumb {
+  background: var(--color-accent-2);
+}
+input[type='range']:not(.hue):active::-moz-range-thumb {
+  background: var(--color-accent-2);
 }
 .button.primary:active:not(:disabled) {
   background: var(--color-accent-2);
@@ -1183,19 +1267,17 @@ kbd {
 }
 .hex input {
   inline-size: 8rem;
-  block-size: 36px;
+  block-size: var(--control);
   padding: 0 var(--space-xs);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-inner);
-  background: var(--color-panel);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+  box-shadow: inset 0 -2px var(--color-border);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
-.hex input:focus-visible {
-  outline-offset: -3px;
-}
 .hex input[aria-invalid='true'] {
-  border-color: var(--color-error);
+  box-shadow: inset 0 -2px var(--color-error);
 }
 .hex-help {
   min-block-size: 1lh;
@@ -1216,7 +1298,7 @@ kbd {
     display: none;
   }
 }
-@media (max-width: 52rem) {
+@media (40rem < width <= 52rem) {
   .bar {
     gap: var(--space-xs) var(--space-sm);
   }
@@ -1232,25 +1314,17 @@ kbd {
     clip-path: inset(50%);
   }
 }
+/* A phone: the banner, the message, one row of playback, one group of settings at a time, and the
+ * actions of the page within reach of the thumb. The order is set in `index.html`. */
 @media (max-width: 40rem) {
-  /* Some slack, as text is a little wider on some systems. */
+  body {
+    padding-block-end: var(--actions);
+  }
   .bar {
-    column-gap: var(--space-xs);
-  }
-  .bar-actions {
-    gap: 0;
-  }
-  .bar-actions .button {
-    margin-inline-end: var(--space-2xs);
+    gap: var(--space-xs);
   }
   .bar nav ul {
-    gap: var(--space-sm);
-  }
-  .bar nav a {
-    font-size: var(--text-help);
-  }
-  .bar nav a::before {
-    display: none;
+    gap: var(--space-md);
   }
   .tagline {
     display: none;
@@ -1262,30 +1336,95 @@ kbd {
     overflow: clip;
     clip-path: inset(50%);
   }
+  .page-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    block-size: var(--actions);
+    padding: var(--space-xs) var(--gutter);
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-page);
+  }
+  .page-actions .button {
+    flex: 1;
+  }
+  .toast {
+    inset-block-end: calc(var(--actions) + var(--space-xs));
+  }
+
   .stage {
     padding: var(--space-xs);
   }
+  /* The rest is in the bar at the bottom. */
   .stage-side {
-    --side: below;
-    inset-inline: 0;
-    align-items: end;
-    padding: var(--space-xs);
+    padding-inline: var(--space-2xs) var(--space-xs);
   }
-  .stage-side .button {
-    flex: 1;
+  .stage-side .button:not(#side-play) {
+    display: none;
   }
-  .compact .stage-notes {
-    inset-block-end: calc(var(--control) + var(--space-md));
+  .stage-side #side-play {
+    min-inline-size: 0;
+    inline-size: var(--control);
+    padding: 0;
+    gap: 0;
+    font-size: 0;
   }
+
+  .desk {
+    padding-block-start: var(--space-xs);
+  }
+  .toolbar {
+    gap: var(--space-xs);
+    inline-size: 100%;
+    padding: 0;
+  }
+  .transport .icon-button.strong {
+    inline-size: 52px;
+  }
+  .position {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .jump {
+    inline-size: auto;
+  }
+  .jump label {
+    color: var(--color-text);
+    font-size: var(--text-label);
+    font-variation-settings: 'MONO' 0;
+  }
+  .steps .icon-button {
+    background: var(--color-sunken);
+  }
+
+  .tabs {
+    display: flex;
+  }
+  .desk:not([data-tab='message'], :not([data-tab])) .message-settings,
+  .desk:not([data-tab='look']) .look,
+  .desk:not([data-tab='motion']) .motion {
+    display: none;
+  }
+  /* The tab says it. */
+  :is(.look, .motion) > h2 {
+    display: none;
+  }
+  .desk {
+    gap: var(--space-sm);
+  }
+
   .value {
     display: none;
   }
   .presets {
     flex: 1;
+    min-width: 0;
     justify-content: end;
   }
   .preset {
     flex: 0 1 36px;
+    min-width: 0;
+    block-size: 36px;
   }
   /* Beside its name there is no room for the three choices. */
   .row:has([name='crop']) {
@@ -1296,24 +1435,19 @@ kbd {
     flex: 1 0 100%;
   }
   .row:has([name='crop']) .segments label {
+    min-width: 0;
     padding-inline: 0 6px;
+    white-space: normal;
   }
-  /* The buttons in one row, the timeline in the next. */
-  .toolbar {
-    flex-wrap: wrap;
-    justify-content: space-between;
+  .rows .row {
+    inline-size: 100%;
   }
-  #seek {
-    order: 1;
-    flex: 1 0 calc(100% - 12rem);
+  /* The words wrap before a control leaves the window. */
+  .rows .row > .label {
+    flex: 0 1 auto;
   }
-  .jump {
-    order: 1;
-    flex: none;
-    inline-size: 10.5rem;
-  }
-  .jump label {
-    display: none;
+  .board-actions .icon-button {
+    flex: 0 1 var(--control);
   }
   .board-head {
     justify-content: space-between;
@@ -1321,6 +1455,7 @@ kbd {
   .board-actions {
     order: 1;
     flex: 1 0 100%;
+    min-width: 0;
     justify-content: space-between;
     gap: 0;
     margin: 0;
@@ -1328,10 +1463,26 @@ kbd {
   .divider {
     margin: 0;
   }
-}
-/* The logo leads to the editor as well. */
-@media (max-width: 22.49rem) {
-  .bar nav li:first-child {
-    display: none;
+
+  .row:has(.colors) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2xs);
+  }
+  /* Sheets instead of panels beside their button. */
+  .pop:not(.bubble) {
+    inset: auto 0 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: calc(100dvh - var(--stage-compact));
+    padding: var(--space-md) var(--gutter);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    box-shadow: 0 -12px 32px -12px var(--color-shade);
+    transition: translate var(--dur-sheet) var(--ease-out);
+  }
+  @starting-style {
+    .pop:not(.bubble):popover-open {
+      translate: 0 100%;
+    }
   }
 }

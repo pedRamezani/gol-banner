@@ -1,4 +1,5 @@
 const GAP = 6;
+const PHONE = matchMedia('(max-width: 40rem)');
 /** Time to move the pointer from an info button onto its text. */
 const LEAVE_MS = 150;
 
@@ -9,6 +10,11 @@ const LEAVE_MS = 150;
  */
 export function placePanel(panel: HTMLElement, button: HTMLElement): void {
   if (!panel.matches(':popover-open')) return;
+  // On a phone, panels are sheets at the bottom of the window. Only the info texts stay put.
+  if (PHONE.matches && !panel.classList.contains('bubble')) {
+    panel.style.inset = '';
+    return;
+  }
   const anchor = button.getBoundingClientRect();
   const { offsetWidth, offsetHeight } = panel;
   const { clientWidth, clientHeight } = document.documentElement;
